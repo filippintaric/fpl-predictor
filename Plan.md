@@ -7,19 +7,18 @@ What and why: [PRD](docs/PRD.md). How: [tech spec](docs/TECH_SPEC.md).
 
 ## Now
 
-- **Current:** milestone 1, step 5 (publish the results).
-- **Next:** agree on milestone 2 (minutes and points models).
+- **Current:** milestone 2, step 2. The opponent's league position.
+- **Next:** step 3, how to score predicted chances.
 - **Waiting for Filip:**
   - [ ] Review step 3: `injuries.py`
   - [ ] Review the snapshot script (step 1)
-  - [ ] Approve the public GitHub repo
 
 ## Milestones
 
 | # | Milestone | Status | Done when |
 |---|---|---|---|
-| 1 | Trustworthy data and a baseline | In progress, 4 of 5 steps built | The results table shows the score to beat, and the README is on GitHub |
-| 2 | Minutes and points models | Not started | RMSE beats the baseline on the tuning seasons |
+| 1 | Trustworthy data and a baseline | Done, 27 Dec 2026 | The results table shows the score to beat, and the README is on GitHub |
+| 2 | Minutes and points models | In progress | RMSE beats the baseline on the tuning seasons |
 | 3 | Squad optimiser | Not started | It picks a legal squad, 11 and captain for any gameweek |
 | 4 | Transfers, replay and final test | Not started | Both final-test seasons are replayed once and reported |
 | 5 | Live play | Not started | It suggests moves before each deadline and logs them |
@@ -54,17 +53,38 @@ Each step ends with Filip's review.
   - [x] Filip writes the last-5-games baseline and the walk-forward split
   - [x] Tests for the no-future-information rule
   - [x] MAE and RMSE for all players and for those who played
-- [ ] **Step 5. Publish the results**
+- [x] **Step 5. Publish the results**
   - [x] Results table in the README, checked from a clean folder
-  - [ ] Public GitHub repo (needs Filip's yes)
-  - [ ] Agree on milestone 2
+  - [x] Public GitHub repo
+  - [x] Agree on milestone 2
 
-## Milestones 2 to 5, in outline
+## Milestone 2: minutes and points models
+
+Each step ends with Filip's review. Work happens on the branch `minutes-model`.
+
+- [x] **Step 1. Inputs from recent minutes, injuries and price**
+  - [x] Filip decides what to predict and which inputs to use
+  - [x] Check that past prices were known before the deadline
+  - [x] Injury status, price and position as inputs
+  - [x] Filip writes `recent_minutes`
+- [ ] **Step 2. Opponent's league position**
+  - [ ] Add match results to the clean table
+  - [ ] Filip writes the league table before each deadline
+- [ ] **Step 3. How to score predicted chances**
+  - [ ] Filip decides on the measure
+  - [ ] A simple prediction to beat, as in milestone 1
+- [ ] **Step 4. Minutes model**
+  - [ ] A simple model first, then a stronger one
+  - [ ] Leave out each input in turn: does it help?
+- [ ] **Step 5. Points model**
+  - [ ] Filip chooses and writes the main inputs
+  - [ ] Beat RMSE 2.255 on the tuning seasons
+- [ ] **Step 6. Publish the results**
+
+## Milestones 3 to 5, in outline
 
 Each gets detailed steps when it starts.
 
-- **2. Models:** features (Filip), minutes model with and without injury data, points
-  model, comparison with the baseline.
 - **3. Optimiser:** squad rules (Filip), starting 11, captain, checks on past gameweeks.
 - **4. Replay:** transfers, week-by-week replay, then open the final-test seasons once.
 - **5. Live:** this season's results from the FPL API, reading the FPL terms, one
@@ -83,3 +103,6 @@ Each gets detailed steps when it starts.
 | 27 Dec 2026 | Snapshot job scheduled; "last 5 games" defined; tests ready for Filip's two functions |
 | 27 Dec 2026 | Filip wrote both functions; 89 tests pass. RMSE: season average 2.277, last 5 matches 2.307 |
 | 27 Dec 2026 | First commit. Score to beat: last 10 matches, RMSE 2.255 |
+| 27 Dec 2026 | Milestone 1 published on GitHub |
+| 27 Dec 2026 | Milestone 2 started: predict three outcomes, first inputs chosen |
+| 27 Dec 2026 | Filip wrote `recent_minutes`; 107 tests pass, and the baseline scores didn't change |

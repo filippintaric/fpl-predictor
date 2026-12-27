@@ -13,7 +13,7 @@ TUNING_SEASONS = [
 # What a prediction method may see about the matches it predicts.
 KNOWN_BEFORE_DEADLINE = [
     "season", "gw", "kickoff", "fixture", "player", "element", "name", "position",
-    "club", "opponent", "home",
+    "club", "opponent", "home", "value",
 ]  # fmt: skip
 
 # Gets (past, upcoming) and returns points for each row of upcoming.

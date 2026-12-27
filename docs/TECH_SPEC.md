@@ -189,13 +189,31 @@ Both predict points per match. In a double gameweek the two predictions are adde
 
 ### Expected minutes (milestone 2)
 
-**Proposed:** predict the chance of three outcomes: doesn't play, plays under 60
-minutes, plays 60 or more. FPL gives 0, 1 or 2 points for exactly these, and clean
-sheet points need 60 minutes. The alternative is to predict minutes directly, which
-is simpler but hides the difference between "certain to play half" and "might play".
+For each player and match, the model gives the chance of three outcomes: doesn't play,
+plays 1-59 minutes, plays 60 or more. FPL gives 0, 1 or 2 points for exactly these, and
+clean sheet points need 60 minutes.
 
-Inputs: recent minutes and starts, days since the last match, cards and
-suspensions, injury status, and the snapshot's age.
+**Why not a number of minutes:** the average is often something that seldom happens. Of
+players who averaged 40-50 minutes over their last 10 matches, 44% played 60+ in the next
+one, 35% didn't play, and only 20% played 1-59 minutes (tuning seasons).
+
+**Inputs for the first version** (chosen by Filip):
+
+| Input | What it is | Written by |
+|---|---|---|
+| Recent minutes | Share of the last 10 matches played, share with 60+ minutes, minutes in the last match | Filip |
+| Opponent's league position | From earlier results this season | Filip |
+| Injury status | Status and chance of playing, or "unknown" without a snapshot | Claude |
+| Price and position | As shown in FPL before the deadline | Claude |
+
+- As in the baseline, missing matches count as the position's average.
+- Price is safe to use: it equals the price in snapshots saved up to 12 hours before the
+  deadline in 99.7% of 9,886 cases.
+- The snapshot's age is left out for now, because it hardly mattered (section 3).
+- Each input is tested by leaving it out. It stays only if it helps.
+- Left for later: days since the last match, and rivals for the same position.
+
+**Learns from** all tuning seasons, also those without injury data.
 
 ### Points (milestone 2)
 
@@ -298,13 +316,15 @@ PuLP are added when their milestone starts. No containers.
 | 12 | Last season counts, older ones don't | Start fresh; any season | Useful in August, while very old matches say little | Filip, 27 Dec |
 | 13 | Live snapshot by `launchd` at 10:00 and 18:00 | Run by hand | Missed days can't be recovered | Filip, 27 Dec |
 | 14 | The model must beat the last 10 matches (RMSE 2.255) | The last 5 (2.307); season average (2.277) | Tied with 20 for the lowest RMSE of the lengths tried; beating a weak baseline proves little | Filip, 27 Dec |
+| 15 | Minutes model predicts the chance of 3 outcomes | A number of minutes; only 60+ or not | Few players land near their average minutes | Filip, 27 Dec |
+| 16 | Inputs: recent minutes, injury status, price, opponent's league position | Days of rest, rivals for the position (later) | Football knowledge first, then measure each one | Filip, 27 Dec |
+| 17 | Learn from all seasons, with "unknown" injury status | Only from 2018-19 | The model must handle a missing status anyway: 27 of 38 gameweeks in 2025-26 | Filip, 27 Dec |
 
 ## 11. Open decisions
 
 | Question | Recommendation | Decide in |
 |---|---|---|
-| Is a player's price (`value`) known before the deadline in the past data? | Check it before using it as an input | Milestone 2 |
 | Where do past average-manager scores come from? | Look for a source first; without one, compare only with the baseline squad | Milestone 4 |
 | Older seasons have no defensive points. How do we predict them for 2025-26 onwards? | Predict points without them, then add a separate estimate | Milestone 2 |
-| Minutes model: three outcomes or a number? | Three outcomes | Milestone 2 |
+| How do we score predicted chances? | Log loss: it punishes being confidently wrong | Milestone 2, step 3 |
 | Which error improvement counts as clearly better? | Lower RMSE in every tuning season, with a 95% range that excludes 0 | End of milestone 1 |
