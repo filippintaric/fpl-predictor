@@ -1,0 +1,11 @@
+# Data: large, not ours to republish, and re-creatable (except data/raw/live)
+/data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# macOS
+.DS_Store

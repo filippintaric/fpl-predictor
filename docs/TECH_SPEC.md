@@ -1,0 +1,309 @@
+# Tech spec: FPL predictor
+
+How it works. What and why is in [PRD.md](PRD.md); progress is in
+[Plan.md](../Plan.md).
+
+Status: approved by Filip on 26 Dec 2026, updated as we learn more. Anything marked **proposed** is
+Claude's suggestion and Filip hasn't decided it yet.
+
+## 1. Overview
+
+```
+past seasons ──┐
+old injury     ├─> one clean table ─> minutes model ─> points model ─> optimiser ─> squad,
+snapshots ─────┤   (player, fixture)                                                 captain,
+live feed ─────┘                                                                     transfers
+                         └──────────── replay: the same path, week by week ────────────┘
+```
+
+The replay and the live tool run the same code. The only difference is the
+deadline they're given.
+
+## 2. The rule everything depends on
+
+**To predict a gameweek, use only what was known before its deadline.**
+
+- Results count as known only if the match belongs to an earlier gameweek and was
+  played before this deadline.
+- An injury snapshot counts only if it was saved before the deadline. For the live
+  feed, the time is read after the download finishes, so it's never too early.
+- A deadline is a cut-off: a snapshot taken exactly at it belongs to the next gameweek.
+- We never split the data at random. That would train on March to predict January.
+
+**How it's enforced:** every prediction method gets two tables from `evaluate.py`: the
+past, and the upcoming matches with their results removed. The main test
+(`tests/test_no_future.py`) changes every result after a deadline to nonsense and checks
+that the predictions up to that gameweek stay identical.
+
+**Banned column:** `xP` in the past data. The dataset's own README warns that it's
+collected after the matches and may contain later information.
+
+## 3. Data
+
+| Source | What it gives | Where it's kept |
+|---|---|---|
+| vaastav, `merged_gw.csv` | One row per player per match, 2016-17 to 2025-26 | `data/raw/vaastav/` |
+| vaastav, `players_raw.csv` and its git history | Position, club, permanent player code, past injury status | `data/raw/vaastav/` |
+| FPL live feed | Current status, news, prices, rules, deadlines | `data/raw/live/` |
+| FPL API, results by gameweek | This season's results after gameweek 10 | To be checked in milestone 5 |
+
+**Licence:** vaastav's code is under the MIT licence, but the licence file says the
+data belongs to FPL and Understat. So `data/` stays out of git, and we publish only
+code and results. The dataset gets credited in the README.
+
+### The clean table
+
+`uv run fpl-history` builds it: **253,509 rows, one per player per match**, also when
+the player didn't play. Every season has 380 matches.
+
+| Season | Rows | Players | Didn't play | Two-match weeks (player-weeks) | Starts, expected goals | Gameweeks with injury snapshot |
+|---|---|---|---|---|---|---|
+| 2016-17 | 23,679 | 683 | 56% | 573 | no | 0 of 38 |
+| 2017-18 | 22,467 | 647 | 53% | 670 | no | 1 of 38 |
+| 2018-19 | 21,790 | 624 | 52% | 656 | no | 37 of 38 |
+| 2019-20 | 22,501 | 666 | 53% | 188 | no | 36 of 38 |
+| 2020-21 | 24,365 | 713 | 57% | 1,437 | no | 36 of 38 |
+| 2021-22 | 25,447 | 737 | 59% | 2,217 | no | 38 of 38 |
+| 2022-23 | 26,505 | 778 | 57% | 1,548 | yes | 35 of 37 |
+| 2023-24 | 29,725 | 865 | 62% | 983 | yes | 37 of 38 |
+| 2024-25 | 27,283 | 784 | 58% | 364 | yes | 35 of 38 |
+| 2025-26 | 29,747 | 841 | 61% | 409 | yes | 11 of 38 |
+
+The snapshot column is explained under "Past injury status" below.
+
+**What was wrong, and what we do about it**
+
+| Problem | Where | Fix |
+|---|---|---|
+| Accented names in an older text encoding (cp1252) | First three seasons | Try UTF-8, then cp1252 |
+| A postponed match appears twice, once without a score | 2019-20, 59 rows | Drop rows without a score |
+| Managers listed as players | 2024-25, 322 rows | Drop them |
+| One player's rows entered twice | 2025-26, 10 rows | Drop exact copies |
+| The player list shows the club at the **end** of the season | All seasons, 85 to 458 rows each | Work out the club from the match itself |
+| `element` numbers change every season | All seasons | Use the permanent `code`, called `player` in our table |
+| Positions missing or spelled two ways (`GK`, `GKP`) | 2016-17 to 2019-20; 2021-22 | Take the position from the player list |
+
+**Odd but correct:** 2019-20 jumps from gameweek 29 to 39 (Covid), and 2022-23 has
+no gameweek 7.
+
+**Scoring rules.** Points worked out from the match stats equal FPL's points on every
+row of all ten seasons, so we know exactly when the rules changed:
+
+- **2025-26:** 2 points for enough defensive actions (10 for defenders, 12 for
+  midfielders and forwards). It adds 0.25 points per appearance on average: 0.42 for
+  defenders, 0.22 for midfielders, 0.01 for forwards. Earlier seasons didn't record these
+  actions, so we can't add the points to them afterwards.
+- **2024-25:** a goalkeeper's goal went from 6 to 10 points. No goalkeeper has scored
+  since, so the data can't confirm it. This season's feed does say 10.
+
+**Checked on every run:** no repeated player-match rows, every row has a club, points
+fit the stats, and no gameweek starts before the previous one ends. The last one
+matters because our rule treats "an earlier gameweek" as "already known".
+
+### Past injury status
+
+`uv run fpl-injuries` builds it from the git history of `players_raw.csv`: 176,531 rows,
+one per player per usable gameweek, with status, chance of playing, news and the
+snapshot's age.
+
+A gameweek is **usable** if a snapshot was saved after the previous deadline and before
+its own. That holds for **254 of 265 gameweeks from 2018-19 to 2024-25**, but only 11 of
+38 in 2025-26. The typical age is 34 to 79 hours, depending on the season.
+
+**How we know nothing later slipped in:**
+
+- The save time is the later of the two times git records.
+- The deadline is 90 minutes before the first match in every season. If an older season's
+  real deadline was later, we may lose a snapshot, but never use a late one.
+- The content agrees: every snapshot after a season's first gameweek counts the minutes
+  of all earlier matches and none of the later ones, and no news is newer than the
+  deadline. For first gameweeks we have only the save and news times.
+
+Two players' totals differ from their match rows by a constant amount (3 and 17
+minutes). That's a correction by FPL, not a leak.
+
+**How much it tells us.** Players who played 60+ minutes in the previous gameweek,
+tuning seasons only (one-off measurement, milestone 2 repeats it in code):
+
+| Status | Player-gameweeks | Played | Played 60+ |
+|---|---|---|---|
+| Available | 42,115 | 91% | 80% |
+| Doubtful | 866 | 57% | 47% |
+| Suspended | 265 | 3% | 3% |
+| Injured | 125 | 2% | 2% |
+| Not eligible | 43 | 7% | 7% |
+
+- The status is reliable, but it's rare for these players: about 3% have a warning.
+- It explains about 790 of their 4,800 absences. The other 4,000 were listed as
+  available. Likely reasons are rest, rotation and late injuries, but we can't tell yet.
+- Older snapshots are hardly worse. "Available" regulars played 91% of the time with a
+  snapshot under 24 hours old, and 90% with one over 4 days old.
+- 1,313 of 171,360 player-gameweeks have no status: the player isn't in that
+  snapshot, probably because FPL added them later.
+
+**Not used:** later snapshots that show older news. An injury still listed weeks later
+was a long one, so that would leak how long it lasted.
+
+## 4. What we predict
+
+- **One prediction per player per gameweek.** With two matches (a double gameweek)
+  the points are added together. With none (a blank gameweek) the answer is 0.
+- **Expected points**, meaning the average outcome, because the optimiser adds
+  players' points together.
+
+## 5. Models
+
+### Baselines (milestone 1)
+
+Both predict points per match. In a double gameweek the two predictions are added.
+
+1. The player's average this season. Without a match yet, their position's average.
+2. The average of their club's last 5 matches. **Filip writes it.**
+   - A match the player missed counts as 0.
+   - Only this season and the last one count.
+   - With fewer than 5 matches, each missing one counts as the position's average. A
+     new signing with one match and 12 points gets about 3 to 4, not 12.
+
+**Results** on the tuning seasons, 165,062 predictions. The windows other than 5 and
+"always 0" are one-off measurements.
+
+| Method | RMSE, all | MAE, all | RMSE, played | MAE, played |
+|---|---|---|---|---|
+| Season average | 2.277 | 1.251 | 3.197 | 2.137 |
+| Last 3 | 2.398 | 1.248 | 3.415 | 2.341 |
+| **Last 5** | 2.307 | 1.239 | 3.265 | 2.232 |
+| Last 10 | 2.255 | 1.261 | 3.160 | 2.130 |
+| Last 20 | 2.255 | 1.322 | 3.123 | 2.066 |
+| Always 0 | 2.879 | 1.343 | 4.341 | 3.054 |
+
+- **Five matches are too few.** Points in a single match are mostly luck, so a short
+  average follows lucky and unlucky streaks. Ten or more are steadier.
+- **The difference is small but real.** The season average has the lower RMSE in all
+  seven seasons and in 70% of gameweeks. The 95% range for the difference in squared
+  error (0.07 to 0.20) doesn't include 0.
+- **Early in the season it's the other way round.** In gameweeks 1 to 3, the last 5 wins
+  (2.505 against 2.718), because it can use last season.
+- **MAE picks a different winner.** It ranks the last 5 first for all players, because it
+  rewards predictions near 0 for the many who don't play.
+
+### Expected minutes (milestone 2)
+
+**Proposed:** predict the chance of three outcomes: doesn't play, plays under 60
+minutes, plays 60 or more. FPL gives 0, 1 or 2 points for exactly these, and clean
+sheet points need 60 minutes. The alternative is to predict minutes directly, which
+is simpler but hides the difference between "certain to play half" and "might play".
+
+Inputs: recent minutes and starts, days since the last match, cards and
+suspensions, injury status, and the snapshot's age.
+
+### Points (milestone 2)
+
+**Proposed:** start with a simple linear model, then gradient boosting (many small
+decision trees added together). Keep the more complex one only if it's clearly better.
+Predicting goals, assists and clean sheets separately is an option for later.
+
+Inputs: expected minutes, recent form, opponent strength, home or away, position
+and price.
+
+## 6. How we measure
+
+**Walk-forward:** train on everything before a gameweek, predict it, move one week
+on, repeat. **Filip writes the split.**
+
+| Seasons | Used for |
+|---|---|
+| 2016-17 to 2023-24 | Training and all tuning |
+| 2024-25 | Final test: shows how much injury news helps |
+| 2025-26 | Final test: shows results under today's scoring rules |
+| 2026-27 | Live play |
+
+The final-test seasons stay closed until milestone 4. That includes baseline scores:
+milestone 1 reports the baseline on the tuning seasons only. During the final test
+the model may retrain on weeks already played, but its settings can't change.
+
+**Errors:**
+
+- **RMSE is the main one.** It's lowest for a model that predicts the average outcome,
+  which is what the optimiser needs.
+- **MAE is reported too**, but it rewards predicting the middle outcome. More than half
+  the rows are zeros, so a model that says "0" too often looks good.
+- Both are shown for all players and for those who played. The second group is only
+  known afterwards, so it's for reporting and never an input.
+
+**Replay:** compared by points per gameweek, with an uncertainty range.
+
+## 7. Optimiser (milestone 3)
+
+Integer programming: the solver chooses yes or no for each player so that expected
+points are highest and every rule holds. **Filip writes the rules.**
+
+- **Squad:** 15 players, 2/5/5/3 by position, at most 3 per club, at most £100.0m.
+- **Starting 11:** 1 goalkeeper, 3-5 defenders, 2-5 midfielders, 1-3 forwards.
+- **Captain:** one of the 11, points doubled.
+- **Transfers (milestone 4):** one free per week, up to five saved, 4 points for each
+  extra. Selling returns only half of any price rise.
+
+These come from this season's feed, except the one free transfer a week, the 4-point
+cost and the captain's double points, which are common FPL knowledge. We check those
+against the official rules before building.
+
+**Proposed library:** PuLP, because its rules read almost like the sentences above.
+
+## 8. Live tool (milestone 5)
+
+- One command prints the suggested squad, captain and transfers, and saves the
+  prediction with a timestamp before the deadline, so the live record can't be
+  changed afterwards.
+- Filip creates the FPL account and enters the moves. The tool never logs in.
+- The team starts mid-season, so it's compared by points per gameweek from its first
+  week, not by overall rank.
+
+## 9. Code layout
+
+```
+src/fpl_predictor/
+  snapshot.py    save the live feed                       done
+  history.py     download and clean past seasons          done
+  scoring.py     FPL's scoring rules, to check the data    done
+  injuries.py    past injury status before each deadline  done
+  baseline.py    the two simple predictions (Filip)       done
+  evaluate.py    walk-forward split (Filip) and errors    done
+  features.py    model inputs (Filip)                     milestone 2
+  models.py      minutes and points models                milestone 2
+  optimiser.py   squad rules (Filip)                      milestone 3
+  replay.py      play a past season week by week          milestone 4
+tests/           one file per module
+data/            not in git
+```
+
+**Tools:** Python 3.12 with `uv`, `pytest`, and pandas for tables. scikit-learn and
+PuLP are added when their milestone starts. No containers.
+
+## 10. Decision log
+
+| # | Decision | Alternatives | Why | Who, when |
+|---|---|---|---|---|
+| 1 | Version 1 has replay and live play, no chips | Everything; replay only; predictions only | Chips are the hardest to plan; live play gives a real record | Filip, 24 Dec |
+| 2 | Final test on 2024-25 and 2025-26, reported apart | Only 2025-26 | 2024-25 has injury data for 35 of 38 gameweeks, 2025-26 for 11 but has today's rules | Filip, 24 Dec |
+| 3 | Filip writes the baseline, split, features and optimiser rules | Claude writes all; Filip writes most | These are the parts interviewers ask about | Filip, 24 Dec |
+| 4 | README on GitHub after milestone 1, web page after version 1 | README only; private | Something to show early; the page needs live picks | Filip, 24 Dec |
+| 5 | Save the feed unchanged and compressed | Save chosen fields | Fields we don't need today may matter later; 186 KB a day | Claude, in review |
+| 6 | Ban `xP` | Use it from 2020-21 | It may contain information from after the matches | Filip, 26 Dec |
+| 7 | Work out the club from the match | Use the season's player list | The list leaks later transfers and is wrong for 85 to 458 rows a season | Claude, in review |
+| 8 | Fix the dataset to one version | Always take the newest | Same data every time, so results can be reproduced | Claude, in review |
+| 9 | Use a snapshot only if it's newer than the previous deadline | Reuse older ones | "Chance of playing next round" would be about the wrong gameweek | Claude, in review |
+| 10 | "Last 5 games" means the club's matches; missed ones count as 0 | The last 5 the player played in | Missing matches is part of what we predict | Filip, 27 Dec |
+| 11 | Fewer than 5 matches: fill up with the position's average | Average what exists; always the position's average | One good match shouldn't give a huge prediction | Filip, 27 Dec |
+| 12 | Last season counts, older ones don't | Start fresh; any season | Useful in August, while very old matches say little | Filip, 27 Dec |
+| 13 | Live snapshot by `launchd` at 10:00 and 18:00 | Run by hand | Missed days can't be recovered | Filip, 27 Dec |
+
+## 11. Open decisions
+
+| Question | Recommendation | Decide in |
+|---|---|---|
+| Is a player's price (`value`) known before the deadline in the past data? | Check it before using it as an input | Milestone 2 |
+| Where do past average-manager scores come from? | Look for a source first; without one, compare only with the baseline squad | Milestone 4 |
+| Older seasons have no defensive points. How do we predict them for 2025-26 onwards? | Predict points without them, then add a separate estimate | Milestone 2 |
+| Minutes model: three outcomes or a number? | Three outcomes | Milestone 2 |
+| Which simple method must the model beat? | The last 10 matches (RMSE 2.255), the strongest one | End of milestone 1 |
+| Which error improvement counts as clearly better? | Lower RMSE in every tuning season, with a 95% range that excludes 0 | End of milestone 1 |
