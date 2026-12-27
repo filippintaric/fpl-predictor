@@ -7,8 +7,8 @@ What and why: [PRD](docs/PRD.md). How: [tech spec](docs/TECH_SPEC.md).
 
 ## Now
 
-- **Current:** milestone 2, step 2. The opponent's league position.
-- **Next:** step 3, how to score predicted chances.
+- **Current:** milestone 2, step 3. How to score predicted chances.
+- **Next:** step 4, the minutes model.
 - **Waiting for Filip:**
   - [ ] Review step 3: `injuries.py`
   - [ ] Review the snapshot script (step 1)
@@ -67,9 +67,10 @@ Each step ends with Filip's review. Work happens on the branch `minutes-model`.
   - [x] Check that past prices were known before the deadline
   - [x] Injury status, price and position as inputs
   - [x] Filip writes `recent_minutes`
-- [ ] **Step 2. Opponent's league position**
-  - [ ] Add match results to the clean table
-  - [ ] Filip writes the league table before each deadline
+- [x] **Step 2. Opponent's league position**
+  - [x] Add match results to the clean table
+  - [x] Rule for the first weeks: last season's position until 5 matches
+  - [x] Filip writes the league table before each deadline (Claude finished the last two lines)
 - [ ] **Step 3. How to score predicted chances**
   - [ ] Filip decides on the measure
   - [ ] A simple prediction to beat, as in milestone 1
@@ -106,3 +107,5 @@ Each gets detailed steps when it starts.
 | 27 Dec 2026 | Milestone 1 published on GitHub |
 | 27 Dec 2026 | Milestone 2 started: predict three outcomes, first inputs chosen |
 | 27 Dec 2026 | Filip wrote `recent_minutes`; 107 tests pass, and the baseline scores didn't change |
+| 27 Dec 2026 | Match scores added; all 3,800 fit the scorers. Tests ready for `league_table` |
+| 27 Dec 2026 | `league_table` works; 119 tests pass |

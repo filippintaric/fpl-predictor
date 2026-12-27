@@ -8,6 +8,7 @@ rows to predict, without their results. Every function returns one row per row o
 import pandas as pd
 
 from fpl_predictor.baseline import last_n_average
+from fpl_predictor.league import opponent_position
 
 FULLY_AVAILABLE = "a"  # FPL's code. Others: d doubtful, i injured, s suspended,
 # u unavailable, n not eligible for this match
@@ -59,4 +60,8 @@ def minutes_inputs(
     """All inputs of the minutes model."""
     return pd.concat(
         [recent_minutes(past, upcoming), injury_status(upcoming, injuries)], axis=1
-    ).assign(price=upcoming["value"] / 10, position=upcoming["position"])
+    ).assign(
+        opponent_position=opponent_position(past, upcoming),
+        price=upcoming["value"] / 10,
+        position=upcoming["position"],
+    )

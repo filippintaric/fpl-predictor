@@ -97,7 +97,7 @@ row of all ten seasons, so we know exactly when the rules changed:
   since, so the data can't confirm it. This season's feed does say 10.
 
 **Checked on every run:** no repeated player-match rows, every row has a club, points
-fit the stats, and no gameweek starts before the previous one ends. The last one
+fit the stats, scores fit the scorers, and no gameweek starts before the previous one ends. The last one
 matters because our rule treats "an earlier gameweek" as "already known".
 
 ### Past injury status
@@ -202,13 +202,19 @@ one, 35% didn't play, and only 20% played 1-59 minutes (tuning seasons).
 | Input | What it is | Written by |
 |---|---|---|
 | Recent minutes | Share of the last 10 matches played, share with 60+ minutes, minutes in the last match | Filip |
-| Opponent's league position | From earlier results this season | Filip |
+| Opponent's league position | From earlier results this season. Until a club has played 5 matches: last season's final position, or 19 if promoted | Filip (table), Claude (the rule) |
 | Injury status | Status and chance of playing, or "unknown" without a snapshot | Claude |
 | Price and position | As shown in FPL before the deadline | Claude |
 
 - As in the baseline, missing matches count as the position's average.
 - Price is safe to use: it equals the price in snapshots saved up to 12 hours before the
   deadline in 99.7% of 9,886 cases.
+- League positions come from results only. Points taken away as a punishment are ignored,
+  because they say nothing about how well a club plays. In 2023-24 that puts Everton 12th
+  instead of 15th.
+- The opponent's position hardly shows in minutes: 43-44% of players play, whoever the
+  opponent is. It shows clearly in goals: 1.05 per match against the top 4, 1.70 against
+  the bottom 4. So it will probably help the points model more.
 - The snapshot's age is left out for now, because it hardly mattered (section 3).
 - Each input is tested by leaving it out. It stays only if it helps.
 - Left for later: days since the last match, and rivals for the same position.
@@ -288,6 +294,7 @@ src/fpl_predictor/
   baseline.py    the two simple predictions (Filip)       done
   evaluate.py    walk-forward split (Filip) and errors    done
   features.py    model inputs (Filip)                     milestone 2
+  league.py      league table before a deadline (Filip)   milestone 2
   models.py      minutes and points models                milestone 2
   optimiser.py   squad rules (Filip)                      milestone 3
   replay.py      play a past season week by week          milestone 4
@@ -319,6 +326,7 @@ PuLP are added when their milestone starts. No containers.
 | 15 | Minutes model predicts the chance of 3 outcomes | A number of minutes; only 60+ or not | Few players land near their average minutes | Filip, 27 Dec |
 | 16 | Inputs: recent minutes, injury status, price, opponent's league position | Days of rest, rivals for the position (later) | Football knowledge first, then measure each one | Filip, 27 Dec |
 | 17 | Learn from all seasons, with "unknown" injury status | Only from 2018-19 | The model must handle a missing status anyway: 27 of 38 gameweeks in 2025-26 | Filip, 27 Dec |
+| 18 | Early in the season, last season's final position counts, until a club has played 5 matches; promoted clubs get 19 | This season's table only | A table after one or two matches is mostly luck. The 5 is a guess, to be tested | Filip, 27 Dec |
 
 ## 11. Open decisions
 

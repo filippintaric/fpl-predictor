@@ -118,9 +118,18 @@ def test_injury_status_keeps_the_row_labels():
 
 
 def test_minutes_inputs_has_one_row_per_match_with_all_inputs():
-    past = table(*played([90] * 10))
-    result = minutes_inputs(past, upcoming(1), injuries("d", 50))
+    # The player's club 1 beat club 2 ten times, so club 2 is second.
+    past = table(*played([90] * 10)).assign(
+        club=1, opponent=2, club_goals=1, opponent_goals=0, fixture=range(10)
+    )
+    other_side = past.assign(
+        player=2, club=2, opponent=1, club_goals=0, opponent_goals=1
+    )
+    past = pd.concat([past, other_side], ignore_index=True)
+    rows = upcoming(1).assign(opponent=2)
+    result = minutes_inputs(past, rows, injuries("d", 50))
     assert result.iloc[0].to_dict() == {
         "played_share": 1.0, "played_60_share": 1.0, "last_minutes": 90,
-        "status": "d", "chance": 50, "price": 5.5, "position": "MID",
+        "status": "d", "chance": 50, "opponent_position": 2, "price": 5.5,
+        "position": "MID",
     }  # fmt: skip

@@ -24,7 +24,7 @@ def row(element, *, home, fixture=1, gw=1, day=1, **changes):
         **dict.fromkeys(STATS, 0),
         "element": element, "name": f"Player {element}", "fixture": fixture, "GW": gw,
         "kickoff_time": f"2023-08-{day:02d}T14:00:00Z", "was_home": home,
-        "opponent_team": 2 if home else 1, "team_h_score": 1.0, "team_a_score": 0.0,
+        "opponent_team": 2 if home else 1, "team_h_score": 0.0, "team_a_score": 0.0,
         "xP": 3.5, **changes,
     }  # fmt: skip
 
@@ -77,6 +77,13 @@ def test_adds_the_permanent_player_code_and_position():
     assert result["position"].tolist() == ["GK", "FWD"]
 
 
+def test_gives_the_score_from_each_clubs_own_side():
+    score = {"team_h_score": 3.0, "team_a_score": 1.0}
+    result = clean(row(10, home=True, **score), row(20, home=False, **score))
+    assert result["club_goals"].tolist() == [3, 1]
+    assert result["opponent_goals"].tolist() == [1, 3]
+
+
 def test_drops_the_leaky_xp_column():
     assert "xP" not in clean(row(10, home=True), row(20, home=False))
 
@@ -108,6 +115,17 @@ def test_reports_two_different_rows_for_one_player_and_match():
 def test_reports_points_that_do_not_match_the_stats():
     history = clean(row(10, home=True, total_points=7), row(20, home=False))
     assert find_problems(history) == ["2023-24: 1 rows whose points don't fit the stats"]
+
+
+def test_reports_a_score_that_does_not_match_the_scorers():
+    # 2-1: the home side has one goal and one own goal by the away side. The away
+    # side's goal has no scorer.
+    score = {"team_h_score": 2.0, "team_a_score": 1.0}
+    history = clean(
+        row(10, home=True, goals_scored=1, total_points=10, **score),
+        row(20, home=False, own_goals=1, total_points=-2, **score),
+    )
+    assert "2023-24: 1 scores that don't fit the scorers" in find_problems(history)
 
 
 def test_reports_a_match_played_after_the_next_gameweek_started():
