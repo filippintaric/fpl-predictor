@@ -45,7 +45,7 @@ Version 1 is finished when all of these are true:
 
 | Question | Measure | Target |
 |---|---|---|
-| Are the predictions better than a simple average? | RMSE against the last-5-games baseline, on both final-test seasons | Lower on both |
+| Are the predictions better than a simple average? | RMSE against the last-10-matches baseline, on both final-test seasons | Lower on both |
 | Do better predictions give better squads? | Replay points against the same optimiser fed with baseline predictions | More points per gameweek |
 | Does it beat ordinary managers? | Replay and live points per gameweek against FPL's average manager | Above average |
 | Can we trust the numbers? | Tests for the no-future-information rule | All pass |

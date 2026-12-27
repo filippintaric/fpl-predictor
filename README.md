@@ -2,7 +2,7 @@
 
 A model that plays Fantasy Premier League (FPL): it predicts player points and
 suggests a squad. Work in progress: so far it collects live data, builds
-clean tables of past seasons and injuries, and scores two simple baselines.
+clean tables of past seasons and injuries, and scores simple baselines.
 
 - [Plan.md](Plan.md): what's done and what's next
 - [docs/PRD.md](docs/PRD.md): what we're building and why
@@ -16,7 +16,8 @@ better.
 
 | Baseline | RMSE, all | MAE, all | RMSE, played | MAE, played |
 |---|---|---|---|---|
-| Player's average this season | **2.277** | 1.251 | **3.197** | **2.137** |
+| **Average of the last 10 matches: the score to beat** | **2.255** | 1.261 | **3.160** | **2.130** |
+| Player's average this season | 2.277 | 1.251 | 3.197 | 2.137 |
 | Average of the last 5 matches | 2.307 | **1.239** | 3.265 | 2.232 |
 | Always 0, for comparison | 2.879 | 1.343 | 4.341 | 3.054 |
 
@@ -43,7 +44,7 @@ uv run pytest
 uv run fpl-baseline
 ```
 
-Needs the table of past seasons (next section). Takes about 20 seconds.
+Needs the table of past seasons (next section). Takes about 30 seconds.
 
 ## Build the table of past seasons
 

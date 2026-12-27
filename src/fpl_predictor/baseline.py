@@ -1,4 +1,4 @@
-"""Two simple predictions. Any real model has to beat them.
+"""Simple predictions. Any real model has to beat `last_10_average`.
 
 Each function gets:
   past      every player-match row known before the deadline, oldest first
@@ -38,24 +38,32 @@ def season_average(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.Series:
     return upcoming["player"].map(averages).fillna(position_average(past, upcoming))
 
 
-def last_5_average(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.Series:
-    """The average of the player's last 5 matches.
+def last_n_average(past: pd.DataFrame, upcoming: pd.DataFrame, n: int) -> pd.Series:
+    """The average of the player's last `n` matches.
 
     - A match the player missed counts as 0. (Those rows are already in `past`.)
     - Only matches from this season and the last one count.
-    - With fewer than 5 matches, each missing one counts as the position's average.
+    - With fewer than `n` matches, each missing one counts as the position's average.
     """
     recent = this_and_last_season(past, upcoming)
-    last_5 = recent.groupby('player').tail(5)
-    points = last_5.groupby('player')['total_points'].sum()
-    matches = last_5.groupby('player')['total_points'].size()
+    last_n = recent.groupby('player').tail(n)
+    points = last_n.groupby('player')['total_points'].sum()
+    matches = last_n.groupby('player')['total_points'].size()
 
     points = upcoming["player"].map(points).fillna(0)
     matches = upcoming["player"].map(matches).fillna(0)
     pos_average = position_average(past, upcoming)
 
+    return (points + (n - matches) * pos_average) / n
 
-    return (points + (5-matches)*pos_average)/5
+
+def last_5_average(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.Series:
+    return last_n_average(past, upcoming, n=5)
+
+
+def last_10_average(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.Series:
+    """The score to beat. Of 3, 5, 10 and 20 matches, 10 and 20 had the lowest RMSE."""
+    return last_n_average(past, upcoming, n=10)
 
 
 def main() -> None:
@@ -64,7 +72,11 @@ def main() -> None:
     except OSError as error:
         sys.exit(f"No data yet ({error}). Run: uv run fpl-history")
 
-    methods = {"season average": season_average, "last 5 games": last_5_average}
+    methods = {
+        "season average": season_average,
+        "last 5 matches": last_5_average,
+        "last 10 matches": last_10_average,
+    }
     tables = {
         name: errors(evaluate(history, predict, TUNING_SEASONS))
         for name, predict in methods.items()

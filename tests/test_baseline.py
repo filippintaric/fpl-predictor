@@ -1,7 +1,12 @@
 import pytest
 from helpers import match, table
 
-from fpl_predictor.baseline import last_5_average, position_average, season_average
+from fpl_predictor.baseline import (
+    last_5_average,
+    last_10_average,
+    position_average,
+    season_average,
+)
 
 THIS, LAST, OLD = "2023-24", "2022-23", "2021-22"
 
@@ -41,7 +46,7 @@ def test_season_average_of_a_new_player_is_the_position_average():
     assert season_average(past, upcoming(1)).tolist() == [3.0]
 
 
-# --- the score to beat: last 5 games. Filip's part. ---
+# --- last 5 matches ---
 
 
 def test_last_5_averages_the_five_most_recent_matches():
@@ -96,3 +101,17 @@ def test_last_5_gives_each_player_their_own_prediction():
 def test_last_5_predicts_both_matches_of_a_double_gameweek():
     past = table(*season_of([1, 2, 3, 4, 5]))
     assert last_5_average(past, upcoming(1, 1)).tolist() == pytest.approx([3.0, 3.0])
+
+
+# --- the score to beat: last 10 matches ---
+
+
+def test_last_10_averages_the_ten_most_recent_matches():
+    past = table(*season_of([100, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]))
+    assert last_10_average(past, upcoming(1)).tolist() == [5.5]
+
+
+def test_last_10_fills_missing_matches_up_to_ten():
+    # One match with 12 points. Midfielders average (12 + 5 x 0) / 6 = 2.
+    past = table(*season_of([12]), *season_of([0] * 5, player=2))
+    assert last_10_average(past, upcoming(1)).tolist() == [(12 + 9 * 2) / 10]

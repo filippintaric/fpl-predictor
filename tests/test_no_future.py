@@ -2,7 +2,7 @@
 
 from helpers import match, table
 
-from fpl_predictor.baseline import last_5_average, season_average
+from fpl_predictor.baseline import last_5_average, last_10_average, season_average
 from fpl_predictor.evaluate import evaluate
 
 SEASONS = ["2022-23", "2023-24"]
@@ -29,7 +29,7 @@ def test_changing_results_after_the_deadline_changes_no_prediction():
         total_points=history["total_points"].mask(not_known_yet, 1000)
     )
 
-    for predict in (season_average, last_5_average):
+    for predict in (season_average, last_5_average, last_10_average):
         real = predictions_before(history, predict, gw=4)
         assert len(real) == 12
         assert predictions_before(nonsense, predict, gw=4) == real

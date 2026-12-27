@@ -11,7 +11,6 @@ What and why: [PRD](docs/PRD.md). How: [tech spec](docs/TECH_SPEC.md).
 - **Next:** agree on milestone 2 (minutes and points models).
 - **Waiting for Filip:**
   - [ ] Review step 3: `injuries.py`
-  - [ ] Decide which simple method the model must beat (tech spec, section 11)
   - [ ] Review the snapshot script (step 1)
   - [ ] Approve the public GitHub repo
 
@@ -83,3 +82,4 @@ Each gets detailed steps when it starts.
 | 27 Dec 2026 | Past injury status confirmed for 254 of 265 gameweeks (2018-19 to 2024-25), no later information found; 68 tests pass |
 | 27 Dec 2026 | Snapshot job scheduled; "last 5 games" defined; tests ready for Filip's two functions |
 | 27 Dec 2026 | Filip wrote both functions; 89 tests pass. RMSE: season average 2.277, last 5 matches 2.307 |
+| 27 Dec 2026 | First commit. Score to beat: last 10 matches, RMSE 2.255 |

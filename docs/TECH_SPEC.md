@@ -158,21 +158,22 @@ was a long one, so that would leak how long it lasted.
 Both predict points per match. In a double gameweek the two predictions are added.
 
 1. The player's average this season. Without a match yet, their position's average.
-2. The average of their club's last 5 matches. **Filip writes it.**
+2. The average of their club's last 10 matches. **This is the score to beat.** Filip wrote
+   it for 5 matches first; both are reported.
    - A match the player missed counts as 0.
    - Only this season and the last one count.
-   - With fewer than 5 matches, each missing one counts as the position's average. A
-     new signing with one match and 12 points gets about 3 to 4, not 12.
+   - With fewer than 10 matches, each missing one counts as the position's average. A
+     new signing with one match and 12 points gets 2 to 2.5, not 12.
 
-**Results** on the tuning seasons, 165,062 predictions. The windows other than 5 and
+**Results** on the tuning seasons, 165,062 predictions. The windows of 3 and 20 and
 "always 0" are one-off measurements.
 
 | Method | RMSE, all | MAE, all | RMSE, played | MAE, played |
 |---|---|---|---|---|
 | Season average | 2.277 | 1.251 | 3.197 | 2.137 |
 | Last 3 | 2.398 | 1.248 | 3.415 | 2.341 |
-| **Last 5** | 2.307 | 1.239 | 3.265 | 2.232 |
-| Last 10 | 2.255 | 1.261 | 3.160 | 2.130 |
+| Last 5 | 2.307 | 1.239 | 3.265 | 2.232 |
+| **Last 10** | 2.255 | 1.261 | 3.160 | 2.130 |
 | Last 20 | 2.255 | 1.322 | 3.123 | 2.066 |
 | Always 0 | 2.879 | 1.343 | 4.341 | 3.054 |
 
@@ -296,6 +297,7 @@ PuLP are added when their milestone starts. No containers.
 | 11 | Fewer than 5 matches: fill up with the position's average | Average what exists; always the position's average | One good match shouldn't give a huge prediction | Filip, 27 Dec |
 | 12 | Last season counts, older ones don't | Start fresh; any season | Useful in August, while very old matches say little | Filip, 27 Dec |
 | 13 | Live snapshot by `launchd` at 10:00 and 18:00 | Run by hand | Missed days can't be recovered | Filip, 27 Dec |
+| 14 | The model must beat the last 10 matches (RMSE 2.255) | The last 5 (2.307); season average (2.277) | Tied with 20 for the lowest RMSE of the lengths tried; beating a weak baseline proves little | Filip, 27 Dec |
 
 ## 11. Open decisions
 
@@ -305,5 +307,4 @@ PuLP are added when their milestone starts. No containers.
 | Where do past average-manager scores come from? | Look for a source first; without one, compare only with the baseline squad | Milestone 4 |
 | Older seasons have no defensive points. How do we predict them for 2025-26 onwards? | Predict points without them, then add a separate estimate | Milestone 2 |
 | Minutes model: three outcomes or a number? | Three outcomes | Milestone 2 |
-| Which simple method must the model beat? | The last 10 matches (RMSE 2.255), the strongest one | End of milestone 1 |
 | Which error improvement counts as clearly better? | Lower RMSE in every tuning season, with a 95% range that excludes 0 | End of milestone 1 |
