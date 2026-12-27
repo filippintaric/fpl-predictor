@@ -7,8 +7,8 @@ What and why: [PRD](docs/PRD.md). How: [tech spec](docs/TECH_SPEC.md).
 
 ## Now
 
-- **Current:** milestone 2, step 3. How to score predicted chances.
-- **Next:** step 4, the minutes model.
+- **Current:** milestone 2, step 4. The minutes model.
+- **Next:** step 5, the points model.
 - **Waiting for Filip:**
   - [ ] Review step 3: `injuries.py`
   - [ ] Review the snapshot script (step 1)
@@ -71,11 +71,12 @@ Each step ends with Filip's review. Work happens on the branch `minutes-model`.
   - [x] Add match results to the clean table
   - [x] Rule for the first weeks: last season's position until 5 matches
   - [x] Filip writes the league table before each deadline (Claude finished the last two lines)
-- [ ] **Step 3. How to score predicted chances**
-  - [ ] Filip decides on the measure
-  - [ ] A simple prediction to beat, as in milestone 1
+- [x] **Step 3. How to score predicted chances**
+  - [x] Filip decides on the measure: log loss
+  - [x] A simple prediction to beat, as in milestone 1: log loss 0.619
 - [ ] **Step 4. Minutes model**
   - [ ] A simple model first, then a stronger one
+  - [ ] Try recent minutes over fewer than 10 matches
   - [ ] Leave out each input in turn: does it help?
 - [ ] **Step 5. Points model**
   - [ ] Filip chooses and writes the main inputs
@@ -109,3 +110,5 @@ Each gets detailed steps when it starts.
 | 27 Dec 2026 | Filip wrote `recent_minutes`; 107 tests pass, and the baseline scores didn't change |
 | 27 Dec 2026 | Match scores added; all 3,800 fit the scorers. Tests ready for `league_table` |
 | 27 Dec 2026 | `league_table` works; 119 tests pass |
+| 27 Dec 2026 | Log loss chosen for predicted chances. Best simple predictions: last 3 to 5 matches, about 0.62 |
+| 27 Dec 2026 | Minutes model must beat the last 4 matches: log loss 0.619 |

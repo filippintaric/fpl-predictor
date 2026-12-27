@@ -1,0 +1,140 @@
+from math import log
+
+import pandas as pd
+import pytest
+from helpers import match, table
+
+from fpl_predictor.minutes import (
+    OUTCOMES,
+    chance_errors,
+    last_4_chances,
+    outcome,
+    predict_chances,
+)
+
+THIS = "2023-24"
+
+
+def results(*rows):
+    """Rows of (chance of none, of under 60, of 60+, minutes played)."""
+    return pd.DataFrame(rows, columns=[*OUTCOMES, "minutes"])
+
+
+# --- the three outcomes ---
+
+
+def test_outcome_of_a_match():
+    minutes = pd.Series([0, 1, 59, 60, 90])
+    assert outcome(minutes).tolist() == [
+        "none", "under_60", "under_60", "60_plus", "60_plus",
+    ]  # fmt: skip
+
+
+# --- the measure ---
+
+
+def test_log_loss_looks_at_the_chance_of_what_happened():
+    # The first player didn't play (chance 0.7), the second played 60+ (chance 0.5).
+    errors = chance_errors(results((0.7, 0.1, 0.2, 0), (0.4, 0.1, 0.5, 90)))
+    assert errors["log loss"] == pytest.approx((-log(0.7) - log(0.5)) / 2)
+
+
+def test_brier_score_adds_up_the_squared_misses():
+    errors = chance_errors(results((0.7, 0.1, 0.2, 0)))
+    assert errors["Brier score"] == pytest.approx(0.3**2 + 0.1**2 + 0.2**2)
+
+
+def test_counts_the_predictions():
+    assert chance_errors(results((0.7, 0.1, 0.2, 0)))["predictions"] == 1
+
+
+@pytest.mark.parametrize(
+    "chances",
+    [
+        (0.0, 0.5, 0.5),  # a chance of 0 would make the log loss infinite
+        (0.5, 0.5, 0.5),  # adds up to more than 1
+        (0.5, float("nan"), 0.5),
+    ],
+)
+def test_refuses_impossible_chances(chances):
+    # The player played 60+, so only a check can notice the 0 in the first example.
+    with pytest.raises(ValueError, match="1 rows"):
+        chance_errors(results((*chances, 90), (0.7, 0.1, 0.2, 0)))
+
+
+# --- predicting one gameweek at a time ---
+
+
+def test_predicts_every_match_without_showing_its_result():
+    history = table(*[match(THIS, gw, points=2, minutes=gw * 10) for gw in (1, 2, 3)])
+    seen = []
+
+    def predict(past, upcoming):
+        seen.append((past["gw"].tolist(), "minutes" in upcoming))
+        return pd.DataFrame(
+            {"none": 0.2, "under_60": 0.3, "60_plus": 0.5}, index=upcoming.index
+        )
+
+    predicted = predict_chances(history, predict, [THIS])
+    assert seen == [([], False), ([1], False), ([1, 2], False)]
+    assert predicted["gw"].tolist() == [1, 2, 3]
+    assert predicted["minutes"].tolist() == [10, 20, 30]
+    assert predicted[OUTCOMES].iloc[0].tolist() == [0.2, 0.3, 0.5]
+
+
+def test_both_matches_of_a_double_gameweek_are_predicted_apart():
+    history = table(match(THIS, 1, 2, day=7), match(THIS, 1, 2, day=10))
+
+    def predict(past, upcoming):
+        return pd.DataFrame(
+            {"none": 0.2, "under_60": 0.3, "60_plus": 0.5}, index=upcoming.index
+        )
+
+    assert len(predict_chances(history, predict, [THIS])) == 2
+
+
+# --- the simple prediction to beat ---
+
+
+def upcoming(player, gw=30):
+    return table(match(THIS, gw, None, player=player)).drop(
+        columns=["total_points", "minutes"]
+    )
+
+
+def season_of(player, minutes):
+    return [
+        match(THIS, gw, 0, player=player, minutes=m)
+        for gw, m in enumerate(minutes, start=1)
+    ]
+
+
+# Player 2 has all outcomes, so the position's average is never 0.
+OTHER = season_of(2, [0, 0, 0, 30, 90])
+
+
+def test_last_4_matches_plus_one_average_match():
+    # Player 1's first match is too old. The other four: 60+ twice, 1-59 and none once.
+    past = table(*season_of(1, [90, 90, 0, 30, 60]), *OTHER)
+    chances = last_4_chances(past, upcoming(1)).iloc[0]
+    # All 10 rows: 4 times none, 2 times under 60, 4 times 60+.
+    assert chances["none"] == pytest.approx((1 + 0.4) / 5)
+    assert chances["under_60"] == pytest.approx((1 + 0.2) / 5)
+    assert chances["60_plus"] == pytest.approx((2 + 0.4) / 5)
+
+
+def test_a_new_player_gets_the_position_average():
+    chances = last_4_chances(table(*OTHER), upcoming(7)).iloc[0]
+    assert chances.tolist() == pytest.approx([0.6, 0.2, 0.2])
+
+
+def test_later_minutes_change_no_earlier_prediction():
+    history = table(*season_of(1, [90, 90, 0, 30, 60, 90]), *season_of(2, [0, 30] * 3))
+    nonsense = history.assign(minutes=history["minutes"].mask(history["gw"] >= 4, 1))
+
+    def before(rows):
+        predicted = predict_chances(rows, last_4_chances, [THIS])
+        return predicted.loc[predicted["gw"].between(2, 4), OUTCOMES]
+
+    assert len(before(history)) == 6
+    pd.testing.assert_frame_equal(before(history), before(nonsense))

@@ -221,6 +221,26 @@ one, 35% didn't play, and only 20% played 1-59 minutes (tuning seasons).
 
 **Learns from** all tuning seasons, also those without injury data.
 
+**Measured with** log loss: minus the logarithm of the chance we gave to what happened.
+The Brier score is reported next to it. A chance may never be exactly 0, because the log
+loss would be infinite.
+
+**Simple predictions tried** (tuning seasons, 172,800 player-matches). Each counts how often
+the three outcomes happened in the player's last matches, plus one imaginary match with
+the position's average, so no chance is 0:
+
+| Prediction | Log loss | Brier score |
+|---|---|---|
+| Position's average only | 0.907 | 0.555 |
+| Last 2 matches | 0.631 | 0.333 |
+| Last 3 matches | 0.620 | 0.329 |
+| **Last 4 matches: the score to beat** | **0.619** | **0.331** |
+| Last 5 matches | 0.621 | 0.335 |
+| Last 10 matches | 0.637 | 0.352 |
+| Last 20 matches | 0.667 | 0.377 |
+
+`uv run fpl-minutes` prints the score to beat. For minutes, recent matches say more than for points, where 10 was the better length.
+
 ### Points (milestone 2)
 
 **Proposed:** start with a simple linear model, then gradient boosting (many small
@@ -295,7 +315,8 @@ src/fpl_predictor/
   evaluate.py    walk-forward split (Filip) and errors    done
   features.py    model inputs (Filip)                     milestone 2
   league.py      league table before a deadline (Filip)   milestone 2
-  models.py      minutes and points models                milestone 2
+  minutes.py     chance of 0, 1-59 or 60+ minutes         milestone 2
+  models.py      points model                             milestone 2
   optimiser.py   squad rules (Filip)                      milestone 3
   replay.py      play a past season week by week          milestone 4
 tests/           one file per module
@@ -327,6 +348,8 @@ PuLP are added when their milestone starts. No containers.
 | 16 | Inputs: recent minutes, injury status, price, opponent's league position | Days of rest, rivals for the position (later) | Football knowledge first, then measure each one | Filip, 27 Dec |
 | 17 | Learn from all seasons, with "unknown" injury status | Only from 2018-19 | The model must handle a missing status anyway: 27 of 38 gameweeks in 2025-26 | Filip, 27 Dec |
 | 18 | Early in the season, last season's final position counts, until a club has played 5 matches; promoted clubs get 19 | This season's table only | A table after one or two matches is mostly luck. The 5 is a guess, to be tested | Filip, 27 Dec |
+| 19 | Score predicted chances with log loss, and report the Brier score too | Brier score; how often the likeliest outcome was right | Punishes being sure and wrong the most, and the models are trained on it | Filip, 27 Dec |
+| 20 | The minutes model must beat the last 4 matches plus one average match (log loss 0.619) | Other lengths; at least 1% (0.713) or 8% (0.620) for each outcome | Lowest log loss, nearly tied with 3 and 5 matches. An outcome that didn't happen in 4 matches still follows in 5 to 11% of cases | Filip, 27 Dec |
 
 ## 11. Open decisions
 
@@ -334,5 +357,4 @@ PuLP are added when their milestone starts. No containers.
 |---|---|---|
 | Where do past average-manager scores come from? | Look for a source first; without one, compare only with the baseline squad | Milestone 4 |
 | Older seasons have no defensive points. How do we predict them for 2025-26 onwards? | Predict points without them, then add a separate estimate | Milestone 2 |
-| How do we score predicted chances? | Log loss: it punishes being confidently wrong | Milestone 2, step 3 |
 | Which error improvement counts as clearly better? | Lower RMSE in every tuning season, with a 95% range that excludes 0 | End of milestone 1 |
