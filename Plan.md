@@ -89,7 +89,7 @@ Each step ends with Filip's review. Work happens on the branch `minutes-model`.
   - [x] Leave out each input in turn
   - [x] Filip decides: drop the own club, multiply four inputs by the chance of playing
   - [x] Filip writes `if_playing` and drops the own club: RMSE 2.099
-  - [ ] Our own strength rating (Elo) instead of the league position?
+  - [x] Our own strength rating (Elo) instead of the league position? No: as good, not better
   - [ ] Bookmakers' odds? Ask the owner of the data first
   - [x] Beat RMSE 2.255 on the tuning seasons: 2.099
 - [ ] **Step 6. Publish the results**
@@ -131,3 +131,4 @@ Each gets detailed steps when it starts.
 | 28 Dec 2026 | Linear regression beats the baseline in all seven tuning seasons: RMSE 2.112 against 2.255 |
 | 28 Dec 2026 | The own club's league position adds nothing. Multiplying inputs by the chance of 60+ minutes helps: 2.099 |
 | 28 Dec 2026 | Filip wrote `if_playing`. The points model now scores 2.099 and beats gradient boosting |
+| 28 Dec 2026 | Tried our own strength rating (Elo): as good as the league position, not better, so not used |

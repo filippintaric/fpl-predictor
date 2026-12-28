@@ -341,6 +341,19 @@ chance of 60+ minutes, next to the input itself (all without the own club):
 | **All four** | **2.0988** | 7 of 7 |
 | Gradient boosting, nothing multiplied | 2.1038 | |
 
+**Tried, not used: our own strength rating (Elo).** Ratings as they were before each
+gameweek, with the values fixed beforehand (decision 27):
+
+| Strength of the opponent | RMSE | Better than the league position in |
+|---|---|---|
+| None | 2.1095 | |
+| **League position** | **2.0988** | |
+| Elo | 2.0982 | 69% of the re-draws, 4 of 7 seasons |
+| Both | 2.0986 | 58%, 5 of 7 |
+
+The rule asks for 95%, so the league position stays. Elo does worst in 2017-18, where the
+model learns only from 2016-17, when all clubs still started at 1500.
+
 Predicting goals, assists and clean sheets separately is an option for later.
 
 **Inputs** (chosen by Filip): the three chances from the minutes model, average points in
@@ -464,6 +477,7 @@ PuLP are added when their milestone starts. No containers.
 | 24 | Seven inputs for the points model: chances of minutes, recent points, own club's and opponent's league position, home, position, price | Also threat, creativity or expected goals | Football knowledge first, then measure each one | Filip, 28 Dec |
 | 25 | A points model beats the last 10 matches if its RMSE is lower in all seven tuning seasons and in at least 95% of 2,000 random re-draws of the gameweeks. Gradient boosting replaces the simple model if its RMSE is at least 0.01 lower, also in all seven. Decided before the comparison | Any improvement counts | Points are mostly luck, so small differences need a check | Filip, 28 Dec |
 | 26 | Points model: drop the own club's position. Multiply opponent, home, recent points and price by the chance of 60+ minutes, next to the inputs themselves | Keep all seven as they are; gradient boosting (2.104) | An input counts only if the player plays. RMSE 2.099 instead of 2.112, and the weights stay readable | Filip, 28 Dec |
+| 27 | Our own strength rating (Elo) replaces the opponent's league position if the RMSE is lower in at least 95% of 2,000 re-draws of the gameweeks. Fixed beforehand: 20 points per surprise, start at 1500, promoted clubs start at the average of the relegated ones, home advantage from 2016-17 | Search for the best values | It's still one input. Every search adds luck | Filip, 28 Dec |
 
 ## 11. Open decisions
 
@@ -472,4 +486,3 @@ PuLP are added when their milestone starts. No containers.
 | Where do past average-manager scores come from? | Look for a source first; without one, compare only with the baseline squad | Milestone 4 |
 | Older seasons have no defensive points. How do we predict them for 2025-26 onwards? | Predict points without them, then add a separate estimate | Milestone 2 |
 | Do bookmakers' odds help? | Ask the owner of football-data.co.uk first: the terms are unclear about training models. Only odds from before our deadline | After the first points model |
-| Does our own strength rating (Elo) beat the league position? | Try it: no new data needed | After the first points model |
