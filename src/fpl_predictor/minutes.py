@@ -8,11 +8,12 @@ from collections.abc import Callable, Sequence
 
 import numpy as np
 import pandas as pd
-from sklearn.base import ClassifierMixin, clone
+from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import make_pipeline
+from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from fpl_predictor.baseline import last_n_average, position_average
@@ -117,13 +118,13 @@ def last_4_chances(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.DataFrame:
 # --- the model ---
 
 
-def logistic_regression(columns: Sequence[str] = INPUTS):
-    """A logistic regression that uses these input columns."""
+def _prepare(columns: Sequence[str]) -> ColumnTransformer:
+    """Turn these input columns into numbers a model can use."""
     # Only the chance has gaps: no snapshot. The status "unknown" then tells the model.
     fill_gaps = SimpleImputer(
         strategy="constant", fill_value=100, keep_empty_features=True
     )
-    prepare = ColumnTransformer(
+    return ColumnTransformer(
         [
             # Same scale for all numbers, so their weights can be compared.
             ("numbers", StandardScaler(), [c for c in NUMBERS if c in columns]),
@@ -135,18 +136,36 @@ def logistic_regression(columns: Sequence[str] = INPUTS):
             # One yes/no column per status and per position.
             (
                 "categories",
-                OneHotEncoder(handle_unknown="ignore"),
+                OneHotEncoder(handle_unknown="ignore", sparse_output=False),
                 [c for c in CATEGORIES if c in columns],
             ),
         ]
     )
-    return make_pipeline(prepare, LogisticRegression(max_iter=1000))
+
+
+def logistic_regression(columns: Sequence[str] = INPUTS) -> Pipeline:
+    """The simple model: it adds up the effect of each input."""
+    return make_pipeline(_prepare(columns), LogisticRegression(max_iter=1000))
+
+
+def gradient_boosting(columns: Sequence[str] = INPUTS) -> Pipeline:
+    """The stronger model: many small decision trees, so it can combine inputs.
+
+    Default settings. The fixed random state gives the same result every time.
+    """
+    return make_pipeline(
+        _prepare(columns), HistGradientBoostingClassifier(random_state=0)
+    )
 
 
 def predict_with_model(
-    inputs: pd.DataFrame, model: ClassifierMixin, seasons: Sequence[str]
+    inputs: pd.DataFrame, model: Pipeline, seasons: Sequence[str]
 ) -> pd.DataFrame:
     """Predict each season with a model that learned from all earlier seasons."""
+    gaps = inputs[inputs.columns.intersection([*NUMBERS, *CATEGORIES])].isna().any()
+    if gaps.any():  # gradient boosting would accept them without a word
+        raise ValueError(f"Gaps in the inputs: {list(gaps[gaps].index)}")
+
     predicted = []
     for season in seasons:
         earlier = inputs[inputs["season"] < season]
@@ -174,6 +193,9 @@ def main() -> None:
         "last 4 matches": predict_chances(history, last_4_chances, TUNING_SEASONS),
         "logistic regression": predict_with_model(
             inputs, logistic_regression(), TUNING_SEASONS
+        ),
+        "gradient boosting": predict_with_model(
+            inputs, gradient_boosting(), TUNING_SEASONS
         ),
     }
     print(f"Tuning seasons {TUNING_SEASONS[0]} to {TUNING_SEASONS[-1]}\n")

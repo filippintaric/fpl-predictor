@@ -7,8 +7,8 @@ What and why: [PRD](docs/PRD.md). How: [tech spec](docs/TECH_SPEC.md).
 
 ## Now
 
-- **Current:** milestone 2, step 4. The minutes model.
-- **Next:** step 5, the points model.
+- **Current:** milestone 2, step 5. The points model.
+- **Next:** step 6, publish the results.
 - **Waiting for Filip:**
   - [ ] Review step 3: `injuries.py`
   - [ ] Review the snapshot script (step 1)
@@ -74,9 +74,9 @@ Each step ends with Filip's review. Work happens on the branch `minutes-model`.
 - [x] **Step 3. How to score predicted chances**
   - [x] Filip decides on the measure: log loss
   - [x] A simple prediction to beat, as in milestone 1: log loss 0.619
-- [ ] **Step 4. Minutes model**
+- [x] **Step 4. Minutes model**
   - [x] A simple model first: logistic regression, log loss 0.526
-  - [ ] A stronger model, compared with the simple one
+  - [x] A stronger model, compared with the simple one: gradient boosting, 0.505
   - [x] Try recent minutes over fewer than 10 matches
   - [x] Filip decides which inputs stay: add the last 3 matches, drop the opponent
   - [x] Filip adds the last 3 matches to `recent_minutes`: log loss 0.521
@@ -118,3 +118,4 @@ Each gets detailed steps when it starts.
 | 27 Dec 2026 | Logistic regression beats it in all seven tuning seasons: 0.526 |
 | 28 Dec 2026 | Recent minutes matter most for minutes, the opponent not at all. Scheduled snapshots confirmed |
 | 28 Dec 2026 | Filip added the last 3 matches: log loss 0.521 |
+| 28 Dec 2026 | Gradient boosting replaces logistic regression by Filip's rule: log loss 0.505 |

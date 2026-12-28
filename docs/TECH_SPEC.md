@@ -246,7 +246,8 @@ learning.
 |---|---|---|
 | Last 4 matches | 0.619 | 0.331 |
 | Logistic regression, first set of inputs | 0.526 | 0.292 |
-| **Now:** with the last 3 matches, without the opponent | **0.521** | **0.289** |
+| Logistic regression with the last 3 matches, without the opponent | 0.521 | 0.289 |
+| **Now: gradient boosting**, same inputs | **0.505** | **0.281** |
 
 The details below are for the first set of inputs:
 
@@ -257,6 +258,16 @@ The details below are for the first set of inputs:
 - The chances mostly come true: of players given 70-90% for 60+ minutes (82% on average),
   80% played 60+. Weak spot: above 50% for 1-59 minutes is too sure (3,155 rows, 58% on
   average, 48% true).
+
+**Gradient boosting** (scikit-learn, default settings) replaced it by the rule set
+beforehand: 0.016 lower (95% range 0.015 to 0.018) and better in all seven seasons.
+
+- It combines inputs. Of regular starters listed as doubtful with a 25% chance, 10% played
+  60+ minutes. It said 11%, logistic regression 29% (210 rows).
+- Its chances are closer to what happened. Given 70-90% for 60+ minutes, 81% played 60+
+  (82% predicted).
+- Three other settings scored 0.503 to 0.505. We kept the defaults: the difference is
+  small, and fewer choices means less luck.
 
 **Which inputs help** (logistic regression, tuning seasons). The range is where the
 difference lies in 95% of 2,000 random re-draws of the gameweeks:
@@ -386,6 +397,7 @@ PuLP are added when their milestone starts. No containers.
 | 20 | The minutes model must beat the last 4 matches plus one average match (log loss 0.619) | Other lengths; at least 1% (0.713) or 8% (0.620) for each outcome | Lowest log loss, nearly tied with 3 and 5 matches. An outcome that didn't happen in 4 matches still follows in 5 to 11% of cases | Filip, 27 Dec |
 | 21 | The minutes model learns once per season, from all earlier seasons | Again every gameweek | Much faster, and it can't see the season it predicts | Claude, approved by Filip, 27 Dec |
 | 22 | Minutes model: add the shares over the last 3 matches, drop the opponent's position | Keep the first set of inputs | An input stays only if it helps: the last 3 improve all seven seasons, the opponent changes nothing | Filip, 28 Dec |
+| 23 | Gradient boosting replaces logistic regression for minutes only if its log loss is at least 0.005 lower and it's better in all seven tuning seasons. Decided before the comparison | Any improvement counts | A stronger model is harder to explain, so it must earn its place | Filip, 28 Dec |
 
 ## 11. Open decisions
 

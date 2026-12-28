@@ -1,5 +1,6 @@
 from math import log
 
+import numpy as np
 import pandas as pd
 import pytest
 from helpers import match, table
@@ -7,6 +8,7 @@ from helpers import match, table
 from fpl_predictor.minutes import (
     OUTCOMES,
     chance_errors,
+    gradient_boosting,
     last_4_chances,
     logistic_regression,
     outcome,
@@ -161,23 +163,30 @@ def inputs(season, minutes_by_share, **changes):
 PAST = inputs("2022-23", [(1.0, 90), (0.0, 0), (0.5, 30)])
 
 
-def test_model_learns_from_earlier_seasons():
+both_models = pytest.mark.parametrize(
+    "model", [logistic_regression, gradient_boosting]
+)
+
+
+@both_models
+def test_model_learns_from_earlier_seasons(model):
     rows = pd.concat([PAST, inputs(THIS, [(1.0, 0), (0.0, 0)])], ignore_index=True)
-    predicted = predict_with_model(rows, logistic_regression(), [THIS])
+    predicted = predict_with_model(rows, model(), [THIS])
     assert len(predicted) == 40
     assert predicted[OUTCOMES].iloc[0].idxmax() == "60_plus"
     assert predicted[OUTCOMES].iloc[1].idxmax() == "none"
     chance_errors(predicted)  # accepts the chances
 
 
-def test_model_does_not_learn_from_the_season_it_predicts_or_later():
+@both_models
+def test_model_does_not_learn_from_the_season_it_predicts_or_later(model):
     chances = [
         predict_with_model(
             pd.concat(
                 [PAST, inputs(THIS, [(1.0, m), (0.0, m)]), inputs("2024-25", [(1.0, m)])],
                 ignore_index=True,
             ),
-            logistic_regression(),
+            model(),
             [THIS],
         )[OUTCOMES]
         for m in (0, 90)
@@ -185,7 +194,8 @@ def test_model_does_not_learn_from_the_season_it_predicts_or_later():
     pd.testing.assert_frame_equal(*chances)
 
 
-def test_model_handles_a_missing_snapshot_and_a_status_it_never_saw():
+@both_models
+def test_model_handles_a_missing_snapshot_and_a_status_it_never_saw(model):
     rows = pd.concat(
         [
             PAST,
@@ -194,25 +204,40 @@ def test_model_handles_a_missing_snapshot_and_a_status_it_never_saw():
         ],
         ignore_index=True,
     )
-    chance_errors(predict_with_model(rows, logistic_regression(), [THIS]))
+    chance_errors(predict_with_model(rows, model(), [THIS]))
 
 
-def test_model_can_learn_from_seasons_without_any_snapshot():
+@both_models
+def test_model_can_learn_from_seasons_without_any_snapshot(model):
     # Like 2016-17: no injury information at all.
     past = PAST.assign(status="unknown", chance=float("nan"))
     rows = pd.concat([past, inputs(THIS, [(1.0, 90)])], ignore_index=True)
-    chance_errors(predict_with_model(rows, logistic_regression(), [THIS]))
+    chance_errors(predict_with_model(rows, model(), [THIS]))
 
 
-def test_model_refuses_a_gap_in_any_other_input():
+@both_models
+def test_model_refuses_a_gap_in_any_other_input(model):
     rows = pd.concat([PAST, inputs(THIS, [(1.0, 90)], price=float("nan"))])
-    with pytest.raises(ValueError, match="NaN"):
-        predict_with_model(rows, logistic_regression(), [THIS])
+    with pytest.raises(ValueError, match="price"):
+        predict_with_model(rows, model(), [THIS])
 
 
-def test_an_input_can_be_left_out():
+@both_models
+def test_an_input_can_be_left_out(model):
     columns = ["played_60_share", "position"]
     rows = pd.concat([PAST, inputs(THIS, [(1.0, 90)])], ignore_index=True)
     needed = rows[["season", "minutes", *columns]]
-    predicted = predict_with_model(needed, logistic_regression(columns), [THIS])
+    predicted = predict_with_model(needed, model(columns), [THIS])
     assert predicted[OUTCOMES].iloc[0].idxmax() == "60_plus"
+
+
+def test_gradient_boosting_gives_the_same_result_every_time():
+    # Above 10,000 rows it holds back a random part, to know when to stop learning.
+    past = pd.concat([PAST] * 200, ignore_index=True)
+    past["minutes"] = np.random.default_rng(1).choice([0, 30, 90], len(past))
+    past["price"] = np.random.default_rng(2).uniform(4, 13, len(past))
+    rows = pd.concat([past, inputs(THIS, [(1.0, 90), (0.5, 0)])], ignore_index=True)
+    first, second = (
+        predict_with_model(rows, gradient_boosting(), [THIS]) for _ in range(2)
+    )
+    pd.testing.assert_frame_equal(first, second)
