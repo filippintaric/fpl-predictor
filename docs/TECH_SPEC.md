@@ -294,8 +294,12 @@ comparison (tuning seasons, 165,062 player-gameweeks):
 | | RMSE | MAE | RMSE, those who played | Real points of the 20 highest predictions |
 |---|---|---|---|---|
 | Last 10 matches | 2.255 | 1.261 | 3.160 | 4.55 |
-| **Linear regression** | **2.112** | 1.188 | **3.017** | **5.04** |
-| Gradient boosting | 2.104 | **1.126** | 3.019 | 5.03 |
+| Linear regression, first version | 2.112 | 1.188 | 3.017 | 5.04 |
+| Gradient boosting, same inputs | 2.104 | 1.126 | 3.019 | 5.03 |
+| **Now: linear regression with inputs that count only if the player plays** | **2.099** | 1.130 | **3.012** | **5.09** |
+| Gradient boosting, same inputs | 2.104 | **1.124** | 3.018 | 4.99 |
+
+The first three points below are about the first version:
 
 - **It beats the last 10 matches** by the rule set beforehand: lower in all seven seasons
   and in all 2,000 re-draws (0.135 to 0.152 lower in 95% of them).
@@ -308,11 +312,40 @@ comparison (tuning seasons, 165,062 player-gameweeks):
   2016-17 has no earlier season, so its gameweeks are split into five groups, each
   predicted by a model that learned from the others. That season is never scored.
 
+**Which inputs help** (linear regression, tuning seasons, 2,000 re-draws of the
+gameweeks). Rule set beforehand: an input stays if the RMSE is worse without it in at
+least 95% of the re-draws.
+
+| Change | RMSE | Difference | 95% range |
+|---|---|---|---|
+| All seven inputs | 2.1119 | | |
+| Without the chances of minutes | 2.2096 | +0.0977 | 0.0915 to 0.1045 |
+| Without price | 2.1232 | +0.0114 | 0.0088 to 0.0141 |
+| Without recent points | 2.1175 | +0.0056 | 0.0043 to 0.0069 |
+| Without the opponent's league position | 2.1171 | +0.0052 | 0.0040 to 0.0063 |
+| Without home or away | 2.1133 | +0.0014 | 0.0003 to 0.0025 |
+| Without the player's position | 2.1127 | +0.0008 | 0.0005 to 0.0011 |
+| Without the own club's league position | 2.1119 | 0.0000 | -0.0001 to 0.0001 |
+
+The own club doesn't help with a separate weight for each position either (2.1117).
+
+**An input counts only if the player plays.** A weak opponent is worth nothing to someone
+on the bench, but a linear model adds it anyway. So we tried each input multiplied by the
+chance of 60+ minutes, next to the input itself (all without the own club):
+
+| Multiplied by the chance of 60+ | RMSE | Better in |
+|---|---|---|
+| Nothing | 2.1119 | |
+| Opponent and home | 2.1050 | 7 of 7 seasons |
+| Recent points and price | 2.1055 | 7 of 7 |
+| **All four** | **2.0988** | 7 of 7 |
+| Gradient boosting, nothing multiplied | 2.1038 | |
+
 Predicting goals, assists and clean sheets separately is an option for later.
 
 **Inputs** (chosen by Filip): the three chances from the minutes model, average points in
 the last 10 matches, league position of the player's own club and of the opponent, home
-or away, position and price.
+or away, position and price. The own club was dropped later, see below.
 
 Players with 60+ minutes, average points per match on the tuning seasons:
 
@@ -430,6 +463,7 @@ PuLP are added when their milestone starts. No containers.
 | 23 | Gradient boosting replaces logistic regression for minutes only if its log loss is at least 0.005 lower and it's better in all seven tuning seasons. Decided before the comparison | Any improvement counts | A stronger model is harder to explain, so it must earn its place | Filip, 28 Dec |
 | 24 | Seven inputs for the points model: chances of minutes, recent points, own club's and opponent's league position, home, position, price | Also threat, creativity or expected goals | Football knowledge first, then measure each one | Filip, 28 Dec |
 | 25 | A points model beats the last 10 matches if its RMSE is lower in all seven tuning seasons and in at least 95% of 2,000 random re-draws of the gameweeks. Gradient boosting replaces the simple model if its RMSE is at least 0.01 lower, also in all seven. Decided before the comparison | Any improvement counts | Points are mostly luck, so small differences need a check | Filip, 28 Dec |
+| 26 | Points model: drop the own club's position. Multiply opponent, home, recent points and price by the chance of 60+ minutes, next to the inputs themselves | Keep all seven as they are; gradient boosting (2.104) | An input counts only if the player plays. RMSE 2.099 instead of 2.112, and the weights stay readable | Filip, 28 Dec |
 
 ## 11. Open decisions
 

@@ -22,9 +22,31 @@ from fpl_predictor.history import load_history
 from fpl_predictor.injuries import load_injuries
 
 INPUTS = [
-    *minutes.OUTCOMES, "recent_points", "club_position", "opponent_position", "home",
-    "position", "price",
+    *minutes.OUTCOMES, "recent_points", "opponent_position", "home", "position", "price",
 ]  # fmt: skip
+IF_PLAYING = [
+    "recent_points_if_playing", "price_if_playing", "opponent_position_if_playing",
+    "home_if_playing",
+]  # fmt: skip
+
+
+def if_playing(inputs: pd.DataFrame) -> pd.DataFrame:
+    """Add four inputs that count only as much as the player is likely to play.
+
+    A weak opponent is worth nothing to someone on the bench. So each of these is an
+    input multiplied by the chance of 60+ minutes (the column "60_plus"):
+
+    recent_points_if_playing, price_if_playing, opponent_position_if_playing,
+    home_if_playing
+
+    The columns that were already there stay as they are.
+    """
+    return inputs.assign(
+        recent_points_if_playing = inputs['recent_points']*inputs['60_plus'],
+        price_if_playing=inputs['price'] * inputs['60_plus'],
+        opponent_position_if_playing = inputs['opponent_position'] * inputs['60_plus'],
+        home_if_playing = inputs['home'] * inputs['60_plus']
+    )
 
 
 # --- the models ---
@@ -44,12 +66,12 @@ def _prepare(columns: Sequence[str]) -> ColumnTransformer:
     )
 
 
-def linear_regression(columns: Sequence[str] = INPUTS) -> Pipeline:
+def linear_regression(columns: Sequence[str] = (*INPUTS, *IF_PLAYING)) -> Pipeline:
     """The simple model: it adds up the effect of each input."""
     return make_pipeline(_prepare(columns), LinearRegression())
 
 
-def gradient_boosting(columns: Sequence[str] = INPUTS) -> Pipeline:
+def gradient_boosting(columns: Sequence[str] = (*INPUTS, *IF_PLAYING)) -> Pipeline:
     """The stronger model: many small decision trees, so it can combine inputs."""
     return make_pipeline(
         _prepare(columns), HistGradientBoostingRegressor(random_state=0)
@@ -64,6 +86,7 @@ def predict_points(
     One row per player per gameweek, like `evaluate`, so `errors` can score it.
     """
     minutes.refuse_gaps(inputs, INPUTS)
+    inputs = if_playing(inputs)
     predicted = []
     for season in seasons:
         earlier = inputs[inputs["season"] < season]

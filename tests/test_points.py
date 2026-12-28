@@ -4,6 +4,7 @@ import pytest
 from fpl_predictor.points import (
     best_rated,
     gradient_boosting,
+    if_playing,
     linear_regression,
     predict_points,
 )
@@ -18,8 +19,8 @@ def inputs(season, points_by_form, **changes):
     rows = [
         {"season": season, "gw": 1, "player": player, "fixture": 1, "minutes": 90,
          "total_points": points, "none": 0.1, "under_60": 0.2, "60_plus": 0.7,
-         "recent_points": form, "club_position": 5, "opponent_position": 10,
-         "home": True, "position": "MID", "price": 5.0, **changes}
+         "recent_points": form, "opponent_position": 10, "home": True,
+         "position": "MID", "price": 5.0, **changes}
         for player, (form, points) in enumerate(points_by_form * 25)
     ]  # fmt: skip
     return pd.DataFrame(rows)
@@ -30,6 +31,38 @@ PAST = inputs(LAST, [(1.0, 2), (5.0, 6)])
 
 def both(*tables):
     return pd.concat(tables, ignore_index=True)
+
+
+# --- inputs that only count if the player plays. Filip's part. ---
+
+
+def one_row(chance, home=True):
+    return pd.DataFrame(
+        {"60_plus": [chance], "recent_points": [4.0], "price": [6.0],
+         "opponent_position": [10], "home": [home]}
+    )  # fmt: skip
+
+
+def test_if_playing_multiplies_each_input_by_the_chance_of_60_minutes():
+    row = if_playing(one_row(0.25)).iloc[0]
+    assert row["recent_points_if_playing"] == 1.0
+    assert row["price_if_playing"] == 1.5
+    assert row["opponent_position_if_playing"] == 2.5
+    assert row["home_if_playing"] == 0.25
+
+
+def test_if_playing_gives_no_home_bonus_away():
+    assert if_playing(one_row(0.5, home=False))["home_if_playing"].tolist() == [0.0]
+
+
+def test_if_playing_keeps_the_inputs_themselves():
+    row = one_row(0.5)
+    result = if_playing(row)
+    pd.testing.assert_frame_equal(result[row.columns], one_row(0.5))
+    pd.testing.assert_frame_equal(row, one_row(0.5))  # the original didn't change
+
+
+# --- the models ---
 
 
 @both_models

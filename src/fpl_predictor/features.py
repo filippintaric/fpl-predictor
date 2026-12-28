@@ -83,19 +83,16 @@ def points_inputs(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.DataFrame:
     """What the points model sees, next to the chances from the minutes model:
 
     recent_points      average points of the player's last 10 matches
-    club_position      league position of the player's own club
     opponent_position  league position of the opponent
     home               True at home, False away
     position           GK, DEF, MID or FWD
     price              in millions, as shown in FPL (`value` is in tenths)
     """
     recent_points = last_n_average(past, upcoming, 10)
-    club_position = league_position(past, upcoming, 'club')
     opponent_position = league_position(past, upcoming, 'opponent')
 
     return pd.DataFrame({
         'recent_points': recent_points,
-        'club_position': club_position,
         'opponent_position': opponent_position,
         'home': upcoming['home'],
         'position': upcoming['position'],

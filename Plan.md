@@ -86,10 +86,12 @@ Each step ends with Filip's review. Work happens on the branch `minutes-model`.
   - [x] Filip writes `points_inputs`
   - [x] Collect the inputs for all seasons, with the chances from the minutes model
   - [x] A simple model first, then a stronger one: linear regression stays
-  - [ ] Leave out each input in turn
+  - [x] Leave out each input in turn
+  - [x] Filip decides: drop the own club, multiply four inputs by the chance of playing
+  - [x] Filip writes `if_playing` and drops the own club: RMSE 2.099
   - [ ] Our own strength rating (Elo) instead of the league position?
   - [ ] Bookmakers' odds? Ask the owner of the data first
-  - [x] Beat RMSE 2.255 on the tuning seasons: 2.112
+  - [x] Beat RMSE 2.255 on the tuning seasons: 2.099
 - [ ] **Step 6. Publish the results**
 
 ## Milestones 3 to 5, in outline
@@ -127,3 +129,5 @@ Each gets detailed steps when it starts.
 | 28 Dec 2026 | Gradient boosting replaces logistic regression by Filip's rule: log loss 0.505 |
 | 28 Dec 2026 | Seven inputs chosen for the points model; Filip wrote `points_inputs` |
 | 28 Dec 2026 | Linear regression beats the baseline in all seven tuning seasons: RMSE 2.112 against 2.255 |
+| 28 Dec 2026 | The own club's league position adds nothing. Multiplying inputs by the chance of 60+ minutes helps: 2.099 |
+| 28 Dec 2026 | Filip wrote `if_playing`. The points model now scores 2.099 and beats gradient boosting |

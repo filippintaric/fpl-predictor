@@ -208,12 +208,12 @@ def eleven_wins():
     return table(*wins, *losses)
 
 
-def test_points_inputs_describes_the_player_and_both_clubs():
+def test_points_inputs_describes_the_player_and_the_opponent():
     rows = upcoming(1).assign(club=1, opponent=2, home=False)
     result = points_inputs(eleven_wins(), rows)
     assert result.iloc[0].to_dict() == {
-        "recent_points": 3.0, "club_position": 1, "opponent_position": 2,
-        "home": False, "position": "MID", "price": 5.5,
+        "recent_points": 3.0, "opponent_position": 2, "home": False,
+        "position": "MID", "price": 5.5,
     }  # fmt: skip
 
 
