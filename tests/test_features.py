@@ -52,6 +52,15 @@ def test_recent_minutes_describes_the_last_10_matches():
     assert row["last_minutes"] == 25
 
 
+def test_recent_minutes_also_describes_the_last_3_matches():
+    past = table(*played([0, 0, 0, 0, 0, 0, 0, 90, 30, 0]))
+    row = recent_minutes(past, upcoming(1)).iloc[0]
+    assert row["played_share_3"] == pytest.approx(2 / 3)
+    assert row["played_60_share_3"] == pytest.approx(1 / 3)
+    assert row["played_share"] == pytest.approx(0.2)
+    assert row["played_60_share"] == pytest.approx(0.1)
+
+
 def test_exactly_60_minutes_counts_as_60():
     past = table(*played([60, 59] * 5))
     assert recent_minutes(past, upcoming(1))["played_60_share"].tolist() == [0.5]
@@ -123,32 +132,21 @@ def test_injury_status_keeps_the_row_labels():
 
 
 def test_minutes_inputs_has_one_row_per_match_with_all_inputs():
-    # The player's club 1 beat club 2 ten times, so club 2 is second.
-    past = table(*played([90] * 10)).assign(
-        club=1, opponent=2, club_goals=1, opponent_goals=0, fixture=range(10)
-    )
-    other_side = past.assign(
-        player=2, club=2, opponent=1, club_goals=0, opponent_goals=1
-    )
-    past = pd.concat([past, other_side], ignore_index=True)
-    rows = upcoming(1).assign(opponent=2)
-    result = minutes_inputs(past, rows, injuries("d", 50))
+    past = table(*played([90] * 10))
+    result = minutes_inputs(past, upcoming(1), injuries("d", 50))
     assert result.iloc[0].to_dict() == {
-        "played_share": 1.0, "played_60_share": 1.0, "last_minutes": 90,
-        "status": "d", "chance": 50, "opponent_position": 2, "price": 5.5,
-        "position": "MID",
+        "played_share": 1.0, "played_60_share": 1.0,
+        "played_share_3": 1.0, "played_60_share_3": 1.0, "last_minutes": 90,
+        "status": "d", "chance": 50, "price": 5.5, "position": "MID",
     }  # fmt: skip
 
 
 # --- all gameweeks ---
 
 
-def two_clubs(season, minutes):
-    """Player 1 of club 1 and player 2 of club 2 meet every gameweek."""
+def two_players(season, minutes):
     rows = [
-        {**match(season, gw, 0, player=player, minutes=m), "fixture": gw, "value": 50,
-         "club": player, "opponent": 3 - player, "club_goals": 2 - player,
-         "opponent_goals": player - 1}
+        {**match(season, gw, 0, player=player, minutes=m), "fixture": gw, "value": 50}
         for gw, m in enumerate(minutes, start=1)
         for player in (1, 2)
     ]  # fmt: skip
@@ -157,7 +155,7 @@ def two_clubs(season, minutes):
 
 def test_inputs_by_gameweek_has_every_match_with_its_minutes():
     history = pd.concat(
-        [two_clubs("2022-23", [90] * 10), two_clubs(SEASON, [0, 30, 60])],
+        [two_players("2022-23", [90] * 10), two_players(SEASON, [0, 30, 60])],
         ignore_index=True,
     )
     result = inputs_by_gameweek(history, injuries("d", 50, gw=3), [SEASON])
@@ -169,17 +167,14 @@ def test_inputs_by_gameweek_has_every_match_with_its_minutes():
 
 
 def test_inputs_by_gameweek_skips_a_gameweek_without_any_past():
-    result = inputs_by_gameweek(two_clubs(SEASON, [90, 90]), injuries("a"), [SEASON])
+    result = inputs_by_gameweek(two_players(SEASON, [90, 90]), injuries("a"), [SEASON])
     assert result["gw"].unique().tolist() == [2]
 
 
 def test_later_results_change_no_earlier_input():
-    history = two_clubs(SEASON, [90, 0, 30, 60, 90, 90, 0, 90])
+    history = two_players(SEASON, [90, 0, 30, 60, 90, 90, 0, 90])
     later = history["gw"] >= 7
-    nonsense = history.assign(
-        minutes=history["minutes"].mask(later, 1),
-        club_goals=history["club_goals"].mask(later, 50),
-    )
+    nonsense = history.assign(minutes=history["minutes"].mask(later, 1))
     before = [
         inputs_by_gameweek(rows, injuries("a"), [SEASON])
         .query("gw <= 7")

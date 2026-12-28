@@ -201,8 +201,8 @@ one, 35% didn't play, and only 20% played 1-59 minutes (tuning seasons).
 
 | Input | What it is | Written by |
 |---|---|---|
-| Recent minutes | Share of the last 10 matches played, share with 60+ minutes, minutes in the last match | Filip |
-| Opponent's league position | From earlier results this season. Until a club has played 5 matches: last season's final position, or 19 if promoted | Filip (table), Claude (the rule) |
+| Recent minutes | Share of the last 10 and of the last 3 matches played, the same with 60+ minutes, minutes in the last match | Filip |
+| Opponent's league position (tried, not used for minutes) | From earlier results this season. Until a club has played 5 matches: last season's final position, or 19 if promoted | Filip (table), Claude (the rule) |
 | Injury status | Status and chance of playing, or "unknown" without a snapshot | Claude |
 | Price and position | As shown in FPL before the deadline | Claude |
 
@@ -239,14 +239,16 @@ the position's average, so no chance is 0:
 | Last 10 matches | 0.637 | 0.352 |
 | Last 20 matches | 0.667 | 0.377 |
 
-**First model: logistic regression** (scikit-learn, default settings), with all inputs
-above. To predict a season, it learns from all earlier seasons. 2016-17 is only for
+**First model: logistic regression** (scikit-learn, default settings). To predict a season, it learns from all earlier seasons. 2016-17 is only for
 learning.
 
 | | Log loss | Brier score |
 |---|---|---|
 | Last 4 matches | 0.619 | 0.331 |
-| Logistic regression | **0.526** | **0.292** |
+| Logistic regression, first set of inputs | 0.526 | 0.292 |
+| **Now:** with the last 3 matches, without the opponent | **0.521** | **0.289** |
+
+The details below are for the first set of inputs:
 
 - Better in every tuning season, from 0.584 against 0.638 in 2017-18 to 0.456 against
   0.567 in 2023-24.
@@ -255,6 +257,21 @@ learning.
 - The chances mostly come true: of players given 70-90% for 60+ minutes (82% on average),
   80% played 60+. Weak spot: above 50% for 1-59 minutes is too sure (3,155 rows, 58% on
   average, 48% true).
+
+**Which inputs help** (logistic regression, tuning seasons). The range is where the
+difference lies in 95% of 2,000 random re-draws of the gameweeks:
+
+| Change | Log loss | Difference | 95% range |
+|---|---|---|---|
+| All inputs | 0.5258 | | |
+| Without recent minutes | 0.7291 | +0.2033 | 0.1961 to 0.2108 |
+| Without injury status | 0.5568 | +0.0309 | 0.0283 to 0.0335 |
+| Without the player's position | 0.5332 | +0.0074 | 0.0068 to 0.0080 |
+| Without price | 0.5283 | +0.0025 | 0.0021 to 0.0028 |
+| Without the opponent's league position | 0.5258 | 0.0000 | 0.0000 to 0.0000 |
+| Shares over the last 3 matches, not 10 | 0.5321 | +0.0062 | 0.0048 to 0.0075 |
+| Shares over the last 5 matches, not 10 | 0.5278 | +0.0019 | 0.0010 to 0.0029 |
+| Shares over the last 3 **and** the last 10 | 0.5214 | -0.0045 | -0.0051 to -0.0038 |
 
 `uv run fpl-minutes` prints the score to beat. For minutes, recent matches say more than for points, where 10 was the better length.
 
@@ -368,6 +385,7 @@ PuLP are added when their milestone starts. No containers.
 | 19 | Score predicted chances with log loss, and report the Brier score too | Brier score; how often the likeliest outcome was right | Punishes being sure and wrong the most, and the models are trained on it | Filip, 27 Dec |
 | 20 | The minutes model must beat the last 4 matches plus one average match (log loss 0.619) | Other lengths; at least 1% (0.713) or 8% (0.620) for each outcome | Lowest log loss, nearly tied with 3 and 5 matches. An outcome that didn't happen in 4 matches still follows in 5 to 11% of cases | Filip, 27 Dec |
 | 21 | The minutes model learns once per season, from all earlier seasons | Again every gameweek | Much faster, and it can't see the season it predicts | Claude, approved by Filip, 27 Dec |
+| 22 | Minutes model: add the shares over the last 3 matches, drop the opponent's position | Keep the first set of inputs | An input stays only if it helps: the last 3 improve all seven seasons, the opponent changes nothing | Filip, 28 Dec |
 
 ## 11. Open decisions
 

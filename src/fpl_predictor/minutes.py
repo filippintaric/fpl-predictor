@@ -29,7 +29,8 @@ from fpl_predictor.injuries import load_injuries
 
 OUTCOMES = ["none", "under_60", "60_plus"]  # FPL gives 0, 1 and 2 points for these
 NUMBERS = [
-    "played_share", "played_60_share", "last_minutes", "opponent_position", "price",
+    "played_share", "played_60_share", "played_share_3", "played_60_share_3",
+    "last_minutes", "price",
 ]  # fmt: skip
 CATEGORIES = ["status", "position"]
 INPUTS = [*NUMBERS, "chance", *CATEGORIES]

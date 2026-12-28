@@ -149,9 +149,9 @@ def inputs(season, minutes_by_share, **changes):
     """20 rows for each pair of (share of 60+ matches, minutes in the next match)."""
     rows = [
         {"season": season, "gw": 1, "player": 1, "fixture": 1, "minutes": minutes,
-         "played_share": share, "played_60_share": share, "last_minutes": share * 90,
-         "status": "a", "chance": 100.0, "opponent_position": 10, "price": 5.0,
-         "position": "MID", **changes}
+         "played_share": share, "played_60_share": share, "played_share_3": share,
+         "played_60_share_3": share, "last_minutes": share * 90, "status": "a",
+         "chance": 100.0, "price": 5.0, "position": "MID", **changes}
         for share, minutes in minutes_by_share * 20
     ]  # fmt: skip
     return pd.DataFrame(rows)

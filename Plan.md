@@ -77,8 +77,10 @@ Each step ends with Filip's review. Work happens on the branch `minutes-model`.
 - [ ] **Step 4. Minutes model**
   - [x] A simple model first: logistic regression, log loss 0.526
   - [ ] A stronger model, compared with the simple one
-  - [ ] Try recent minutes over fewer than 10 matches
-  - [ ] Leave out each input in turn: does it help?
+  - [x] Try recent minutes over fewer than 10 matches
+  - [x] Filip decides which inputs stay: add the last 3 matches, drop the opponent
+  - [x] Filip adds the last 3 matches to `recent_minutes`: log loss 0.521
+  - [x] Leave out each input in turn: does it help?
 - [ ] **Step 5. Points model**
   - [ ] Filip chooses and writes the main inputs
   - [ ] Beat RMSE 2.255 on the tuning seasons
@@ -114,3 +116,5 @@ Each gets detailed steps when it starts.
 | 27 Dec 2026 | Log loss chosen for predicted chances. Best simple predictions: last 3 to 5 matches, about 0.62 |
 | 27 Dec 2026 | Minutes model must beat the last 4 matches: log loss 0.619 |
 | 27 Dec 2026 | Logistic regression beats it in all seven tuning seasons: 0.526 |
+| 28 Dec 2026 | Recent minutes matter most for minutes, the opponent not at all. Scheduled snapshots confirmed |
+| 28 Dec 2026 | Filip added the last 3 matches: log loss 0.521 |
