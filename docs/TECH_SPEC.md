@@ -354,6 +354,19 @@ gameweek, with the values fixed beforehand (decision 27):
 The rule asks for 95%, so the league position stays. Elo does worst in 2017-18, where the
 model learns only from 2016-17, when all clubs still started at 1500.
 
+**Estimated, no odds used: how much could bookmakers' odds help?** The stand-in is the
+expected goals of both clubs, calculated from our own scores. The hindsight version also
+uses the rest of the season, so it knows more about club strength than we could:
+
+| Strength of the opponent | RMSE | Against now |
+|---|---|---|
+| League position (now) | 2.0988 | |
+| Expected goals from the past 38 gameweeks, per position | 2.0979 | -0.0009 |
+| Expected goals with hindsight, per position | 2.0942 | -0.0046 |
+
+So we expect a small gain from odds, around 0.005. It's an estimate and not a limit: odds
+also know about injuries and line-ups, which the stand-in doesn't.
+
 Predicting goals, assists and clean sheets separately is an option for later.
 
 **Inputs** (chosen by Filip): the three chances from the minutes model, average points in

@@ -3,12 +3,12 @@
 Where things stand and what's next. Updated at the end of every step.
 What and why: [PRD](docs/PRD.md). How: [tech spec](docs/TECH_SPEC.md).
 
-**Last updated:** 27 Dec 2026
+**Last updated:** 28 Dec 2026
 
 ## Now
 
-- **Current:** milestone 2, step 5. The points model.
-- **Next:** step 6, publish the results.
+- **Current:** milestone 2, step 6. Publish the results.
+- **Next:** milestone 3, the squad optimiser.
 - **Waiting for Filip:**
   - [ ] Review step 3: `injuries.py`
   - [ ] Review the snapshot script (step 1)
@@ -81,7 +81,7 @@ Each step ends with Filip's review. Work happens on the branch `minutes-model`.
   - [x] Filip decides which inputs stay: add the last 3 matches, drop the opponent
   - [x] Filip adds the last 3 matches to `recent_minutes`: log loss 0.521
   - [x] Leave out each input in turn: does it help?
-- [ ] **Step 5. Points model**
+- [x] **Step 5. Points model**
   - [x] Filip chooses the inputs
   - [x] Filip writes `points_inputs`
   - [x] Collect the inputs for all seasons, with the chances from the minutes model
@@ -90,9 +90,12 @@ Each step ends with Filip's review. Work happens on the branch `minutes-model`.
   - [x] Filip decides: drop the own club, multiply four inputs by the chance of playing
   - [x] Filip writes `if_playing` and drops the own club: RMSE 2.099
   - [x] Our own strength rating (Elo) instead of the league position? No: as good, not better
-  - [ ] Bookmakers' odds? Ask the owner of the data first
   - [x] Beat RMSE 2.255 on the tuning seasons: 2.099
 - [ ] **Step 6. Publish the results**
+  - [x] README with both models
+  - [x] Pull request on GitHub
+  - [ ] Filip reads and merges it
+- **Later:** bookmakers' odds, if the owner of the data agrees
 
 ## Milestones 3 to 5, in outline
 
