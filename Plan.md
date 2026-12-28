@@ -82,7 +82,11 @@ Each step ends with Filip's review. Work happens on the branch `minutes-model`.
   - [x] Filip adds the last 3 matches to `recent_minutes`: log loss 0.521
   - [x] Leave out each input in turn: does it help?
 - [ ] **Step 5. Points model**
-  - [ ] Filip chooses and writes the main inputs
+  - [x] Filip chooses the inputs
+  - [x] Filip writes `points_inputs`
+  - [ ] Collect the inputs for all seasons, with the chances from the minutes model
+  - [ ] A simple model first, then a stronger one
+  - [ ] Leave out each input in turn
   - [ ] Beat RMSE 2.255 on the tuning seasons
 - [ ] **Step 6. Publish the results**
 
@@ -119,3 +123,4 @@ Each gets detailed steps when it starts.
 | 28 Dec 2026 | Recent minutes matter most for minutes, the opponent not at all. Scheduled snapshots confirmed |
 | 28 Dec 2026 | Filip added the last 3 matches: log loss 0.521 |
 | 28 Dec 2026 | Gradient boosting replaces logistic regression by Filip's rule: log loss 0.505 |
+| 28 Dec 2026 | Seven inputs chosen for the points model; Filip wrote `points_inputs` |

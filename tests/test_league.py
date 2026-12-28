@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from fpl_predictor.league import league_table, opponent_position
+from fpl_predictor.league import league_position, league_table
 
 LAST, THIS = "2022-23", "2023-24"
 A, B, C, D = 1, 2, 3, 4  # clubs
@@ -79,23 +79,30 @@ def this_season(matches):
 
 
 def test_in_gameweek_1_last_seasons_final_position_counts():
-    result = opponent_position(rows(*LAST_SEASON), upcoming(C, A, B))
+    result = league_position(rows(*LAST_SEASON), upcoming(C, A, B), "opponent")
     assert result.tolist() == [3, 1, 2]
 
 
 @pytest.mark.parametrize(("matches", "expected"), [(4, 3), (5, 1)])
 def test_this_seasons_table_counts_after_5_matches(matches, expected):
     past = rows(*LAST_SEASON, *this_season(matches))
-    assert opponent_position(past, upcoming(C)).tolist() == [expected]
+    assert league_position(past, upcoming(C), "opponent").tolist() == [expected]
 
 
 def test_a_promoted_club_starts_at_19():
     # D was in the league two seasons ago, but not last season.
     older = game(D, A, (5, 0), season="2021-22")
-    result = opponent_position(rows(older, *LAST_SEASON), upcoming(D))
+    result = league_position(rows(older, *LAST_SEASON), upcoming(D), "opponent")
     assert result.tolist() == [19]
 
 
-def test_opponent_position_keeps_the_row_labels():
-    result = opponent_position(rows(*LAST_SEASON), upcoming(B, A, labels=[50, 40]))
+def test_league_position_keeps_the_row_labels():
+    labelled = upcoming(B, A, labels=[50, 40])
+    result = league_position(rows(*LAST_SEASON), labelled, "opponent")
     assert result.to_dict() == {50: 2, 40: 1}
+
+
+def test_the_position_of_the_players_own_club():
+    match_of_b_against_a = upcoming(A).assign(club=B)
+    result = league_position(rows(*LAST_SEASON), match_of_b_against_a, "club")
+    assert result.tolist() == [2]

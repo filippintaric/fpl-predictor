@@ -292,8 +292,20 @@ difference lies in 95% of 2,000 random re-draws of the gameweeks:
 decision trees added together). Keep the more complex one only if it's clearly better.
 Predicting goals, assists and clean sheets separately is an option for later.
 
-Inputs: expected minutes, recent form, opponent strength, home or away, position
-and price.
+**Inputs** (chosen by Filip): the three chances from the minutes model, average points in
+the last 10 matches, league position of the player's own club and of the opponent, home
+or away, position and price.
+
+Players with 60+ minutes, average points per match on the tuning seasons:
+
+| Position | Own club top 4 | Own club bottom 4 | Against top 4 | Against bottom 4 |
+|---|---|---|---|---|
+| Goalkeeper | 3.95 | 3.41 | 3.03 | 3.99 |
+| Defender | 4.09 | 2.61 | 2.17 | 3.89 |
+| Midfielder | 4.49 | 3.11 | 3.05 | 4.02 |
+| Forward | 5.09 | 3.62 | 3.56 | 4.68 |
+
+Left for later: threat and creativity, and expected goals (only from 2022-23).
 
 ## 6. How we measure
 
@@ -398,6 +410,7 @@ PuLP are added when their milestone starts. No containers.
 | 21 | The minutes model learns once per season, from all earlier seasons | Again every gameweek | Much faster, and it can't see the season it predicts | Claude, approved by Filip, 27 Dec |
 | 22 | Minutes model: add the shares over the last 3 matches, drop the opponent's position | Keep the first set of inputs | An input stays only if it helps: the last 3 improve all seven seasons, the opponent changes nothing | Filip, 28 Dec |
 | 23 | Gradient boosting replaces logistic regression for minutes only if its log loss is at least 0.005 lower and it's better in all seven tuning seasons. Decided before the comparison | Any improvement counts | A stronger model is harder to explain, so it must earn its place | Filip, 28 Dec |
+| 24 | Seven inputs for the points model: chances of minutes, recent points, own club's and opponent's league position, home, position, price | Also threat, creativity or expected goals | Football knowledge first, then measure each one | Filip, 28 Dec |
 
 ## 11. Open decisions
 

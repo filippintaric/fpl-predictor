@@ -1,4 +1,4 @@
-"""How strong the opponent is: their position in the league before the deadline."""
+"""How strong a club is: its position in the league before the deadline."""
 
 import pandas as pd
 
@@ -36,8 +36,12 @@ def league_table(rows: pd.DataFrame) -> pd.DataFrame:
     return table
 
 
-def opponent_position(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.Series:
-    """The opponent's league position before the deadline, for each row of `upcoming`.
+def league_position(
+    past: pd.DataFrame, upcoming: pd.DataFrame, column: str
+) -> pd.Series:
+    """The league position before the deadline, for each row of `upcoming`.
+
+    `column` says whose: "club" for the player's own club, "opponent" for the other one.
 
     Until a club has played 5 matches this season, last season's final position counts.
     Clubs that weren't in the league last season get 19. Points taken away as a
@@ -50,7 +54,5 @@ def opponent_position(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.Series:
     before = league_table(past[past["season"] == last_season])
 
     settled = now.loc[now["matches"] >= ENOUGH_MATCHES, "position"]
-    opponents = upcoming["opponent"]
-    return (
-        opponents.map(settled).fillna(opponents.map(before["position"])).fillna(PROMOTED)
-    )
+    clubs = upcoming[column]
+    return clubs.map(settled).fillna(clubs.map(before["position"])).fillna(PROMOTED)

@@ -7,6 +7,7 @@ from fpl_predictor.features import (
     injury_status,
     inputs_by_gameweek,
     minutes_inputs,
+    points_inputs,
     recent_minutes,
 )
 
@@ -183,3 +184,39 @@ def test_later_results_change_no_earlier_input():
     ]
     assert len(before[0]) == 12
     pd.testing.assert_frame_equal(*before)
+
+
+# --- inputs of the points model. Filip's part. ---
+
+
+def eleven_wins():
+    """Player 1 (club 1) beat player 2 (club 2) eleven times. Only 10 still count."""
+    wins = [
+        {**match(SEASON, gw, points, player=1), "fixture": gw, "club": 1,
+         "opponent": 2, "club_goals": 1, "opponent_goals": 0}
+        for gw, points in enumerate([50, *[2, 4] * 5], start=1)
+    ]  # fmt: skip
+    losses = [
+        {**row, "player": 2, "club": 2, "opponent": 1, "club_goals": 0,
+         "opponent_goals": 1, "total_points": 1}
+        for row in wins
+    ]  # fmt: skip
+    return table(*wins, *losses)
+
+
+def test_points_inputs_describes_the_player_and_both_clubs():
+    rows = upcoming(1).assign(club=1, opponent=2, home=False)
+    result = points_inputs(eleven_wins(), rows)
+    assert result.iloc[0].to_dict() == {
+        "recent_points": 3.0, "club_position": 1, "opponent_position": 2,
+        "home": False, "position": "MID", "price": 5.5,
+    }  # fmt: skip
+
+
+def test_points_inputs_keeps_the_row_labels():
+    rows = upcoming(2, 1).assign(club=[2, 1], opponent=[1, 2], home=[True, False])
+    rows.index = [50, 40]
+    result = points_inputs(eleven_wins(), rows)
+    assert result.index.tolist() == [50, 40]
+    assert result["recent_points"].tolist() == [1.0, 3.0]
+    assert result["home"].tolist() == [True, False]
