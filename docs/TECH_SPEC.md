@@ -97,7 +97,7 @@ row of all ten seasons, so we know exactly when the rules changed:
   since, so the data can't confirm it. This season's feed does say 10.
 
 **Checked on every run:** no repeated player-match rows, every row has a club, points
-fit the stats, and no gameweek starts before the previous one ends. The last one
+fit the stats, scores fit the scorers, and no gameweek starts before the previous one ends. The last one
 matters because our rule treats "an earlier gameweek" as "already known".
 
 ### Past injury status
@@ -189,22 +189,200 @@ Both predict points per match. In a double gameweek the two predictions are adde
 
 ### Expected minutes (milestone 2)
 
-**Proposed:** predict the chance of three outcomes: doesn't play, plays under 60
-minutes, plays 60 or more. FPL gives 0, 1 or 2 points for exactly these, and clean
-sheet points need 60 minutes. The alternative is to predict minutes directly, which
-is simpler but hides the difference between "certain to play half" and "might play".
+For each player and match, the model gives the chance of three outcomes: doesn't play,
+plays 1-59 minutes, plays 60 or more. FPL gives 0, 1 or 2 points for exactly these, and
+clean sheet points need 60 minutes.
 
-Inputs: recent minutes and starts, days since the last match, cards and
-suspensions, injury status, and the snapshot's age.
+**Why not a number of minutes:** the average is often something that seldom happens. Of
+players who averaged 40-50 minutes over their last 10 matches, 44% played 60+ in the next
+one, 35% didn't play, and only 20% played 1-59 minutes (tuning seasons).
+
+**Inputs for the first version** (chosen by Filip):
+
+| Input | What it is | Written by |
+|---|---|---|
+| Recent minutes | Share of the last 10 and of the last 3 matches played, the same with 60+ minutes, minutes in the last match | Filip |
+| Opponent's league position (tried, not used for minutes) | From earlier results this season. Until a club has played 5 matches: last season's final position, or 19 if promoted | Filip (table), Claude (the rule) |
+| Injury status | Status and chance of playing, or "unknown" without a snapshot | Claude |
+| Price and position | As shown in FPL before the deadline | Claude |
+
+- As in the baseline, missing matches count as the position's average.
+- Price is safe to use: it equals the price in snapshots saved up to 12 hours before the
+  deadline in 99.7% of 9,886 cases.
+- League positions come from results only. Points taken away as a punishment are ignored,
+  because they say nothing about how well a club plays. In 2023-24 that puts Everton 12th
+  instead of 15th.
+- The opponent's position hardly shows in minutes: 43-44% of players play, whoever the
+  opponent is. It shows clearly in goals: 1.05 per match against the top 4, 1.70 against
+  the bottom 4. So it will probably help the points model more.
+- The snapshot's age is left out for now, because it hardly mattered (section 3).
+- Each input is tested by leaving it out. It stays only if it helps.
+- Left for later: days since the last match, and rivals for the same position.
+
+**Learns from** all tuning seasons, also those without injury data.
+
+**Measured with** log loss: minus the logarithm of the chance we gave to what happened.
+The Brier score is reported next to it. A chance may never be exactly 0, because the log
+loss would be infinite.
+
+**Simple predictions tried** (tuning seasons, 172,800 player-matches). Each counts how often
+the three outcomes happened in the player's last matches, plus one imaginary match with
+the position's average, so no chance is 0:
+
+| Prediction | Log loss | Brier score |
+|---|---|---|
+| Position's average only | 0.907 | 0.555 |
+| Last 2 matches | 0.631 | 0.333 |
+| Last 3 matches | 0.620 | 0.329 |
+| **Last 4 matches: the score to beat** | **0.619** | **0.331** |
+| Last 5 matches | 0.621 | 0.335 |
+| Last 10 matches | 0.637 | 0.352 |
+| Last 20 matches | 0.667 | 0.377 |
+
+**First model: logistic regression** (scikit-learn, default settings). To predict a season, it learns from all earlier seasons. 2016-17 is only for
+learning.
+
+| | Log loss | Brier score |
+|---|---|---|
+| Last 4 matches | 0.619 | 0.331 |
+| Logistic regression, first set of inputs | 0.526 | 0.292 |
+| Logistic regression with the last 3 matches, without the opponent | 0.521 | 0.289 |
+| **Now: gradient boosting**, same inputs | **0.505** | **0.281** |
+
+The details below are for the first set of inputs:
+
+- Better in every tuning season, from 0.584 against 0.638 in 2017-18 to 0.456 against
+  0.567 in 2023-24.
+- Half of the gain comes from players FPL lists as available. Players listed as
+  unavailable give 12%: many of them have left the club, so they are easy to predict.
+- The chances mostly come true: of players given 70-90% for 60+ minutes (82% on average),
+  80% played 60+. Weak spot: above 50% for 1-59 minutes is too sure (3,155 rows, 58% on
+  average, 48% true).
+
+**Gradient boosting** (scikit-learn, default settings) replaced it by the rule set
+beforehand: 0.016 lower (95% range 0.015 to 0.018) and better in all seven seasons.
+
+- It combines inputs. Of regular starters listed as doubtful with a 25% chance, 10% played
+  60+ minutes. It said 11%, logistic regression 29% (210 rows).
+- Its chances are closer to what happened. Given 70-90% for 60+ minutes, 81% played 60+
+  (82% predicted).
+- Three other settings scored 0.503 to 0.505. We kept the defaults: the difference is
+  small, and fewer choices means less luck.
+
+**Which inputs help** (logistic regression, tuning seasons). The range is where the
+difference lies in 95% of 2,000 random re-draws of the gameweeks:
+
+| Change | Log loss | Difference | 95% range |
+|---|---|---|---|
+| All inputs | 0.5258 | | |
+| Without recent minutes | 0.7291 | +0.2033 | 0.1961 to 0.2108 |
+| Without injury status | 0.5568 | +0.0309 | 0.0283 to 0.0335 |
+| Without the player's position | 0.5332 | +0.0074 | 0.0068 to 0.0080 |
+| Without price | 0.5283 | +0.0025 | 0.0021 to 0.0028 |
+| Without the opponent's league position | 0.5258 | 0.0000 | 0.0000 to 0.0000 |
+| Shares over the last 3 matches, not 10 | 0.5321 | +0.0062 | 0.0048 to 0.0075 |
+| Shares over the last 5 matches, not 10 | 0.5278 | +0.0019 | 0.0010 to 0.0029 |
+| Shares over the last 3 **and** the last 10 | 0.5214 | -0.0045 | -0.0051 to -0.0038 |
+
+`uv run fpl-minutes` prints the score to beat. For minutes, recent matches say more than for points, where 10 was the better length.
 
 ### Points (milestone 2)
 
-**Proposed:** start with a simple linear model, then gradient boosting (many small
-decision trees added together). Keep the more complex one only if it's clearly better.
+**Linear regression** predicts the points in one match. `uv run fpl-points` prints the
+comparison (tuning seasons, 165,062 player-gameweeks):
+
+| | RMSE | MAE | RMSE, those who played | Real points of the 20 highest predictions |
+|---|---|---|---|---|
+| Last 10 matches | 2.255 | 1.261 | 3.160 | 4.55 |
+| Linear regression, first version | 2.112 | 1.188 | 3.017 | 5.04 |
+| Gradient boosting, same inputs | 2.104 | 1.126 | 3.019 | 5.03 |
+| **Now: linear regression with inputs that count only if the player plays** | **2.099** | 1.130 | **3.012** | **5.09** |
+| Gradient boosting, same inputs | 2.104 | **1.124** | 3.018 | 4.99 |
+
+The first three points below are about the first version:
+
+- **It beats the last 10 matches** by the rule set beforehand: lower in all seven seasons
+  and in all 2,000 re-draws (0.135 to 0.152 lower in 95% of them).
+- **Gradient boosting doesn't replace it.** It's 0.008 better, where the rule asks for
+  0.01, and it's worse in 2017-18 and 2020-21. It does have the lower MAE, mostly because
+  it's closer to 0 for players who don't play.
+- High predictions come true better than before: above 5 points, the last 10 matches said
+  6.5 on average and players scored 4.9. Linear regression said 6.1, and they scored 6.3.
+- **Honest chances.** The chances of minutes come from a model that hadn't seen the result.
+  2016-17 has no earlier season, so its gameweeks are split into five groups, each
+  predicted by a model that learned from the others. That season is never scored.
+
+**Which inputs help** (linear regression, tuning seasons, 2,000 re-draws of the
+gameweeks). Rule set beforehand: an input stays if the RMSE is worse without it in at
+least 95% of the re-draws.
+
+| Change | RMSE | Difference | 95% range |
+|---|---|---|---|
+| All seven inputs | 2.1119 | | |
+| Without the chances of minutes | 2.2096 | +0.0977 | 0.0915 to 0.1045 |
+| Without price | 2.1232 | +0.0114 | 0.0088 to 0.0141 |
+| Without recent points | 2.1175 | +0.0056 | 0.0043 to 0.0069 |
+| Without the opponent's league position | 2.1171 | +0.0052 | 0.0040 to 0.0063 |
+| Without home or away | 2.1133 | +0.0014 | 0.0003 to 0.0025 |
+| Without the player's position | 2.1127 | +0.0008 | 0.0005 to 0.0011 |
+| Without the own club's league position | 2.1119 | 0.0000 | -0.0001 to 0.0001 |
+
+The own club doesn't help with a separate weight for each position either (2.1117).
+
+**An input counts only if the player plays.** A weak opponent is worth nothing to someone
+on the bench, but a linear model adds it anyway. So we tried each input multiplied by the
+chance of 60+ minutes, next to the input itself (all without the own club):
+
+| Multiplied by the chance of 60+ | RMSE | Better in |
+|---|---|---|
+| Nothing | 2.1119 | |
+| Opponent and home | 2.1050 | 7 of 7 seasons |
+| Recent points and price | 2.1055 | 7 of 7 |
+| **All four** | **2.0988** | 7 of 7 |
+| Gradient boosting, nothing multiplied | 2.1038 | |
+
+**Tried, not used: our own strength rating (Elo).** Ratings as they were before each
+gameweek, with the values fixed beforehand (decision 27):
+
+| Strength of the opponent | RMSE | Better than the league position in |
+|---|---|---|
+| None | 2.1095 | |
+| **League position** | **2.0988** | |
+| Elo | 2.0982 | 69% of the re-draws, 4 of 7 seasons |
+| Both | 2.0986 | 58%, 5 of 7 |
+
+The rule asks for 95%, so the league position stays. Elo does worst in 2017-18, where the
+model learns only from 2016-17, when all clubs still started at 1500.
+
+**Estimated, no odds used: how much could bookmakers' odds help?** The stand-in is the
+expected goals of both clubs, calculated from our own scores. The hindsight version also
+uses the rest of the season, so it knows more about club strength than we could:
+
+| Strength of the opponent | RMSE | Against now |
+|---|---|---|
+| League position (now) | 2.0988 | |
+| Expected goals from the past 38 gameweeks, per position | 2.0979 | -0.0009 |
+| Expected goals with hindsight, per position | 2.0942 | -0.0046 |
+
+So we expect a small gain from odds, around 0.005. It's an estimate and not a limit: odds
+also know about injuries and line-ups, which the stand-in doesn't.
+
 Predicting goals, assists and clean sheets separately is an option for later.
 
-Inputs: expected minutes, recent form, opponent strength, home or away, position
-and price.
+**Inputs** (chosen by Filip): the three chances from the minutes model, average points in
+the last 10 matches, league position of the player's own club and of the opponent, home
+or away, position and price. The own club was dropped later, see below.
+
+Players with 60+ minutes, average points per match on the tuning seasons:
+
+| Position | Own club top 4 | Own club bottom 4 | Against top 4 | Against bottom 4 |
+|---|---|---|---|---|
+| Goalkeeper | 3.95 | 3.41 | 3.03 | 3.99 |
+| Defender | 4.09 | 2.61 | 2.17 | 3.89 |
+| Midfielder | 4.49 | 3.11 | 3.05 | 4.02 |
+| Forward | 5.09 | 3.62 | 3.56 | 4.68 |
+
+Left for later: threat and creativity, and expected goals (only from 2022-23).
 
 ## 6. How we measure
 
@@ -270,7 +448,9 @@ src/fpl_predictor/
   baseline.py    the two simple predictions (Filip)       done
   evaluate.py    walk-forward split (Filip) and errors    done
   features.py    model inputs (Filip)                     milestone 2
-  models.py      minutes and points models                milestone 2
+  league.py      league table before a deadline (Filip)   milestone 2
+  minutes.py     chance of 0, 1-59 or 60+ minutes         milestone 2
+  points.py      points per match                         milestone 2
   optimiser.py   squad rules (Filip)                      milestone 3
   replay.py      play a past season week by week          milestone 4
 tests/           one file per module
@@ -298,13 +478,24 @@ PuLP are added when their milestone starts. No containers.
 | 12 | Last season counts, older ones don't | Start fresh; any season | Useful in August, while very old matches say little | Filip, 27 Dec |
 | 13 | Live snapshot by `launchd` at 10:00 and 18:00 | Run by hand | Missed days can't be recovered | Filip, 27 Dec |
 | 14 | The model must beat the last 10 matches (RMSE 2.255) | The last 5 (2.307); season average (2.277) | Tied with 20 for the lowest RMSE of the lengths tried; beating a weak baseline proves little | Filip, 27 Dec |
+| 15 | Minutes model predicts the chance of 3 outcomes | A number of minutes; only 60+ or not | Few players land near their average minutes | Filip, 27 Dec |
+| 16 | Inputs: recent minutes, injury status, price, opponent's league position | Days of rest, rivals for the position (later) | Football knowledge first, then measure each one | Filip, 27 Dec |
+| 17 | Learn from all seasons, with "unknown" injury status | Only from 2018-19 | The model must handle a missing status anyway: 27 of 38 gameweeks in 2025-26 | Filip, 27 Dec |
+| 18 | Early in the season, last season's final position counts, until a club has played 5 matches; promoted clubs get 19 | This season's table only | A table after one or two matches is mostly luck. The 5 is a guess, to be tested | Filip, 27 Dec |
+| 19 | Score predicted chances with log loss, and report the Brier score too | Brier score; how often the likeliest outcome was right | Punishes being sure and wrong the most, and the models are trained on it | Filip, 27 Dec |
+| 20 | The minutes model must beat the last 4 matches plus one average match (log loss 0.619) | Other lengths; at least 1% (0.713) or 8% (0.620) for each outcome | Lowest log loss, nearly tied with 3 and 5 matches. An outcome that didn't happen in 4 matches still follows in 5 to 11% of cases | Filip, 27 Dec |
+| 21 | The minutes model learns once per season, from all earlier seasons | Again every gameweek | Much faster, and it can't see the season it predicts | Claude, approved by Filip, 27 Dec |
+| 22 | Minutes model: add the shares over the last 3 matches, drop the opponent's position | Keep the first set of inputs | An input stays only if it helps: the last 3 improve all seven seasons, the opponent changes nothing | Filip, 28 Dec |
+| 23 | Gradient boosting replaces logistic regression for minutes only if its log loss is at least 0.005 lower and it's better in all seven tuning seasons. Decided before the comparison | Any improvement counts | A stronger model is harder to explain, so it must earn its place | Filip, 28 Dec |
+| 24 | Seven inputs for the points model: chances of minutes, recent points, own club's and opponent's league position, home, position, price | Also threat, creativity or expected goals | Football knowledge first, then measure each one | Filip, 28 Dec |
+| 25 | A points model beats the last 10 matches if its RMSE is lower in all seven tuning seasons and in at least 95% of 2,000 random re-draws of the gameweeks. Gradient boosting replaces the simple model if its RMSE is at least 0.01 lower, also in all seven. Decided before the comparison | Any improvement counts | Points are mostly luck, so small differences need a check | Filip, 28 Dec |
+| 26 | Points model: drop the own club's position. Multiply opponent, home, recent points and price by the chance of 60+ minutes, next to the inputs themselves | Keep all seven as they are; gradient boosting (2.104) | An input counts only if the player plays. RMSE 2.099 instead of 2.112, and the weights stay readable | Filip, 28 Dec |
+| 27 | Our own strength rating (Elo) replaces the opponent's league position if the RMSE is lower in at least 95% of 2,000 re-draws of the gameweeks. Fixed beforehand: 20 points per surprise, start at 1500, promoted clubs start at the average of the relegated ones, home advantage from 2016-17 | Search for the best values | It's still one input. Every search adds luck | Filip, 28 Dec |
 
 ## 11. Open decisions
 
 | Question | Recommendation | Decide in |
 |---|---|---|
-| Is a player's price (`value`) known before the deadline in the past data? | Check it before using it as an input | Milestone 2 |
 | Where do past average-manager scores come from? | Look for a source first; without one, compare only with the baseline squad | Milestone 4 |
 | Older seasons have no defensive points. How do we predict them for 2025-26 onwards? | Predict points without them, then add a separate estimate | Milestone 2 |
-| Minutes model: three outcomes or a number? | Three outcomes | Milestone 2 |
-| Which error improvement counts as clearly better? | Lower RMSE in every tuning season, with a 95% range that excludes 0 | End of milestone 1 |
+| Do bookmakers' odds help? | Ask the owner of football-data.co.uk first: the terms are unclear about training models. Only odds from before our deadline | After the first points model |

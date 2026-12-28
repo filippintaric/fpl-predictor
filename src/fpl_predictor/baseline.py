@@ -24,10 +24,12 @@ def this_and_last_season(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.DataF
     return past[past["season"] >= last_season]
 
 
-def position_average(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.Series:
-    """Average points per match for each row's position, missed matches included."""
+def position_average(
+    past: pd.DataFrame, upcoming: pd.DataFrame, column: str = "total_points"
+) -> pd.Series:
+    """The average of `column` for each row's position, missed matches included."""
     recent = this_and_last_season(past, upcoming)
-    averages = recent.groupby("position")["total_points"].mean()
+    averages = recent.groupby("position")[column].mean()
     return upcoming["position"].map(averages)
 
 
@@ -38,21 +40,21 @@ def season_average(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.Series:
     return upcoming["player"].map(averages).fillna(position_average(past, upcoming))
 
 
-def last_n_average(past: pd.DataFrame, upcoming: pd.DataFrame, n: int) -> pd.Series:
-    """The average of the player's last `n` matches.
+def last_n_average(past: pd.DataFrame, upcoming: pd.DataFrame, n: int, column: str = 'total_points') -> pd.Series:
+    """The average of `column` over the player's last `n` matches.
 
-    - A match the player missed counts as 0. (Those rows are already in `past`.)
+    - A match the player missed counts too. (Those rows are already in `past`.)
     - Only matches from this season and the last one count.
     - With fewer than `n` matches, each missing one counts as the position's average.
     """
     recent = this_and_last_season(past, upcoming)
     last_n = recent.groupby('player').tail(n)
-    points = last_n.groupby('player')['total_points'].sum()
-    matches = last_n.groupby('player')['total_points'].size()
+    points = last_n.groupby('player')[column].sum()
+    matches = last_n.groupby('player')[column].size()
 
     points = upcoming["player"].map(points).fillna(0)
     matches = upcoming["player"].map(matches).fillna(0)
-    pos_average = position_average(past, upcoming)
+    pos_average = position_average(past, upcoming, column)
 
     return (points + (n - matches) * pos_average) / n
 

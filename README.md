@@ -1,8 +1,8 @@
 # FPL predictor
 
-A model that plays Fantasy Premier League (FPL): it predicts player points and
-suggests a squad. Work in progress: so far it collects live data, builds
-clean tables of past seasons and injuries, and scores simple baselines.
+A model that plays Fantasy Premier League (FPL): it predicts how many points each player
+will score, and will use that to suggest a squad. Work in progress: the predictions work,
+and choosing the squad comes next.
 
 - [Plan.md](Plan.md): what's done and what's next
 - [docs/PRD.md](docs/PRD.md): what we're building and why
@@ -11,19 +11,42 @@ clean tables of past seasons and injuries, and scores simple baselines.
 ## Results so far
 
 The error when predicting each player's points for the next gameweek, using only what
-was known before the deadline. Seasons 2017-18 to 2023-24, 165,062 predictions. Lower is
-better.
+was known before the deadline. Seasons 2017-18 to 2023-24, 165,062 predictions. Lower
+RMSE and MAE are better.
 
-| Baseline | RMSE, all | MAE, all | RMSE, played | MAE, played |
-|---|---|---|---|---|
-| **Average of the last 10 matches: the score to beat** | **2.255** | 1.261 | **3.160** | **2.130** |
-| Player's average this season | 2.277 | 1.251 | 3.197 | 2.137 |
-| Average of the last 5 matches | 2.307 | **1.239** | 3.265 | 2.232 |
-| Always 0, for comparison | 2.879 | 1.343 | 4.341 | 3.054 |
+| | RMSE | MAE | Real points of the top 20 |
+|---|---|---|---|
+| **Our model** | **2.099** | **1.130** | **5.09** |
+| Average of the last 10 matches: the score to beat | 2.255 | 1.261 | 4.55 |
+| Always 0, for comparison | 2.879 | 1.343 | |
 
-"Played" covers only the 72,583 cases where the player got on the pitch. More than half
-don't, so even "always 0" gets a decent MAE. That's why RMSE is the main measure. The
-seasons 2024-25 and 2025-26 are kept closed for the final test.
+"Top 20" are the 20 players with the highest prediction in each gameweek, and what they
+really scored on average. The model beats the last 10 matches in all seven seasons.
+
+These seven seasons were also used to choose the inputs, so the numbers may be slightly too
+good. The seasons 2024-25 and 2025-26 are kept closed for the final test.
+
+## How it works
+
+1. **Will they play?** Gradient boosting predicts the chance that a player doesn't play,
+   plays 1-59 or plays 60+ minutes. It looks at recent minutes, injury status, position
+   and price. Log loss 0.505, against 0.619 for the player's last 4 matches.
+2. **How many points?** A linear regression uses those chances, recent points, price,
+   position, home or away, and the opponent's league position.
+
+To predict a season, both learn only from earlier seasons.
+
+**What we learned:**
+
+- **An input counts only if the player plays.** A weak opponent is worth over a point to a
+  regular starter and almost nothing to someone on the bench. Multiplying inputs by the
+  chance of playing made the simple model as good as gradient boosting (2.099 and 2.104).
+- **Recent minutes matter most** for predicting minutes. The opponent doesn't matter there.
+- **Tried, but not used:** the own club's league position added nothing, and our own
+  strength rating (Elo) was as good as the league position, but not better.
+
+The rules for what counts as better were set before each comparison. They are in the
+decision log of the [tech spec](docs/TECH_SPEC.md), with all the numbers.
 
 ## Setup
 
@@ -37,14 +60,6 @@ uv sync
 ```bash
 uv run pytest
 ```
-
-## Score the baselines
-
-```bash
-uv run fpl-baseline
-```
-
-Needs the table of past seasons (next section). Takes about 30 seconds.
 
 ## Build the table of past seasons
 
@@ -64,6 +79,29 @@ uv run fpl-injuries
 Downloads old versions of the player list (about 55 MB the first time) and keeps, for
 each gameweek, the last one saved before the deadline. It stops with an error if a
 snapshot contains later information.
+
+## Score the models
+
+Needs both tables above.
+
+```bash
+uv run fpl-points
+```
+
+Compares the points model with the last 10 matches, in total and per season. Takes about
+a minute.
+
+```bash
+uv run fpl-minutes
+```
+
+The same for the minutes model, compared with the last 4 matches.
+
+```bash
+uv run fpl-baseline
+```
+
+Scores the simple baselines.
 
 ## Save today's live feed
 

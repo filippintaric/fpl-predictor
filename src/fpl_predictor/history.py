@@ -120,6 +120,11 @@ def clean_season(
             "home": matches["was_home"].astype(bool),
         }
     )
+    # The score from this club's side, so each match reads the same for both clubs.
+    home_goals = matches["team_h_score"].astype(int)
+    away_goals = matches["team_a_score"].astype(int)
+    clean["club_goals"] = home_goals.where(clean["home"], away_goals)
+    clean["opponent_goals"] = away_goals.where(clean["home"], home_goals)
     for column in STATS:
         clean[column] = matches[column]
     for column in STATS_ADDED_LATER:  # empty, not 0, where it wasn't recorded
@@ -183,6 +188,10 @@ def find_problems(history: pd.DataFrame) -> list[str]:
         if wrong:
             problems.append(f"{season}: {wrong} rows whose points don't fit the stats")
 
+        wrong = _scores_without_scorers(rows)
+        if wrong:
+            problems.append(f"{season}: {wrong} scores that don't fit the scorers")
+
         # If gameweeks overlapped, "earlier gameweek" wouldn't mean "already known".
         weeks = rows.groupby("gw")["kickoff"].agg(["min", "max"])
         for earlier, later in zip(weeks.index, weeks.index[1:]):
@@ -191,6 +200,21 @@ def find_problems(history: pd.DataFrame) -> list[str]:
                     f"{season}: gameweek {later} starts before {earlier} ends"
                 )
     return problems
+
+
+def _scores_without_scorers(rows: pd.DataFrame) -> int:
+    """How often a club's goals differ from its scorers plus the other side's own goals."""
+    sides = rows.groupby(["fixture", "club"]).agg(
+        opponent=("opponent", "first"),
+        club_goals=("club_goals", "first"),
+        scored=("goals_scored", "sum"),
+        own_goals=("own_goals", "sum"),
+    )
+    other_side = pd.MultiIndex.from_arrays(
+        [sides.index.get_level_values("fixture"), sides["opponent"]]
+    )
+    gifted = sides["own_goals"].reindex(other_side, fill_value=0).to_numpy()
+    return int((sides["club_goals"] != sides["scored"] + gifted).sum())
 
 
 def summarise(history: pd.DataFrame) -> pd.DataFrame:

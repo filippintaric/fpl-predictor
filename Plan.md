@@ -3,23 +3,22 @@
 Where things stand and what's next. Updated at the end of every step.
 What and why: [PRD](docs/PRD.md). How: [tech spec](docs/TECH_SPEC.md).
 
-**Last updated:** 27 Dec 2026
+**Last updated:** 28 Dec 2026
 
 ## Now
 
-- **Current:** milestone 1, step 5 (publish the results).
-- **Next:** agree on milestone 2 (minutes and points models).
+- **Current:** milestone 2, step 6. Publish the results.
+- **Next:** milestone 3, the squad optimiser.
 - **Waiting for Filip:**
   - [ ] Review step 3: `injuries.py`
   - [ ] Review the snapshot script (step 1)
-  - [ ] Approve the public GitHub repo
 
 ## Milestones
 
 | # | Milestone | Status | Done when |
 |---|---|---|---|
-| 1 | Trustworthy data and a baseline | In progress, 4 of 5 steps built | The results table shows the score to beat, and the README is on GitHub |
-| 2 | Minutes and points models | Not started | RMSE beats the baseline on the tuning seasons |
+| 1 | Trustworthy data and a baseline | Done, 27 Dec 2026 | The results table shows the score to beat, and the README is on GitHub |
+| 2 | Minutes and points models | In progress | RMSE beats the baseline on the tuning seasons |
 | 3 | Squad optimiser | Not started | It picks a legal squad, 11 and captain for any gameweek |
 | 4 | Transfers, replay and final test | Not started | Both final-test seasons are replayed once and reported |
 | 5 | Live play | Not started | It suggests moves before each deadline and logs them |
@@ -54,17 +53,54 @@ Each step ends with Filip's review.
   - [x] Filip writes the last-5-games baseline and the walk-forward split
   - [x] Tests for the no-future-information rule
   - [x] MAE and RMSE for all players and for those who played
-- [ ] **Step 5. Publish the results**
+- [x] **Step 5. Publish the results**
   - [x] Results table in the README, checked from a clean folder
-  - [ ] Public GitHub repo (needs Filip's yes)
-  - [ ] Agree on milestone 2
+  - [x] Public GitHub repo
+  - [x] Agree on milestone 2
 
-## Milestones 2 to 5, in outline
+## Milestone 2: minutes and points models
+
+Each step ends with Filip's review. Work happens on the branch `minutes-model`.
+
+- [x] **Step 1. Inputs from recent minutes, injuries and price**
+  - [x] Filip decides what to predict and which inputs to use
+  - [x] Check that past prices were known before the deadline
+  - [x] Injury status, price and position as inputs
+  - [x] Filip writes `recent_minutes`
+- [x] **Step 2. Opponent's league position**
+  - [x] Add match results to the clean table
+  - [x] Rule for the first weeks: last season's position until 5 matches
+  - [x] Filip writes the league table before each deadline (Claude finished the last two lines)
+- [x] **Step 3. How to score predicted chances**
+  - [x] Filip decides on the measure: log loss
+  - [x] A simple prediction to beat, as in milestone 1: log loss 0.619
+- [x] **Step 4. Minutes model**
+  - [x] A simple model first: logistic regression, log loss 0.526
+  - [x] A stronger model, compared with the simple one: gradient boosting, 0.505
+  - [x] Try recent minutes over fewer than 10 matches
+  - [x] Filip decides which inputs stay: add the last 3 matches, drop the opponent
+  - [x] Filip adds the last 3 matches to `recent_minutes`: log loss 0.521
+  - [x] Leave out each input in turn: does it help?
+- [x] **Step 5. Points model**
+  - [x] Filip chooses the inputs
+  - [x] Filip writes `points_inputs`
+  - [x] Collect the inputs for all seasons, with the chances from the minutes model
+  - [x] A simple model first, then a stronger one: linear regression stays
+  - [x] Leave out each input in turn
+  - [x] Filip decides: drop the own club, multiply four inputs by the chance of playing
+  - [x] Filip writes `if_playing` and drops the own club: RMSE 2.099
+  - [x] Our own strength rating (Elo) instead of the league position? No: as good, not better
+  - [x] Beat RMSE 2.255 on the tuning seasons: 2.099
+- [ ] **Step 6. Publish the results**
+  - [x] README with both models
+  - [x] Pull request on GitHub
+  - [ ] Filip reads and merges it
+- **Later:** bookmakers' odds, if the owner of the data agrees
+
+## Milestones 3 to 5, in outline
 
 Each gets detailed steps when it starts.
 
-- **2. Models:** features (Filip), minutes model with and without injury data, points
-  model, comparison with the baseline.
 - **3. Optimiser:** squad rules (Filip), starting 11, captain, checks on past gameweeks.
 - **4. Replay:** transfers, week-by-week replay, then open the final-test seasons once.
 - **5. Live:** this season's results from the FPL API, reading the FPL terms, one
@@ -83,3 +119,19 @@ Each gets detailed steps when it starts.
 | 27 Dec 2026 | Snapshot job scheduled; "last 5 games" defined; tests ready for Filip's two functions |
 | 27 Dec 2026 | Filip wrote both functions; 89 tests pass. RMSE: season average 2.277, last 5 matches 2.307 |
 | 27 Dec 2026 | First commit. Score to beat: last 10 matches, RMSE 2.255 |
+| 27 Dec 2026 | Milestone 1 published on GitHub |
+| 27 Dec 2026 | Milestone 2 started: predict three outcomes, first inputs chosen |
+| 27 Dec 2026 | Filip wrote `recent_minutes`; 107 tests pass, and the baseline scores didn't change |
+| 27 Dec 2026 | Match scores added; all 3,800 fit the scorers. Tests ready for `league_table` |
+| 27 Dec 2026 | `league_table` works; 119 tests pass |
+| 27 Dec 2026 | Log loss chosen for predicted chances. Best simple predictions: last 3 to 5 matches, about 0.62 |
+| 27 Dec 2026 | Minutes model must beat the last 4 matches: log loss 0.619 |
+| 27 Dec 2026 | Logistic regression beats it in all seven tuning seasons: 0.526 |
+| 28 Dec 2026 | Recent minutes matter most for minutes, the opponent not at all. Scheduled snapshots confirmed |
+| 28 Dec 2026 | Filip added the last 3 matches: log loss 0.521 |
+| 28 Dec 2026 | Gradient boosting replaces logistic regression by Filip's rule: log loss 0.505 |
+| 28 Dec 2026 | Seven inputs chosen for the points model; Filip wrote `points_inputs` |
+| 28 Dec 2026 | Linear regression beats the baseline in all seven tuning seasons: RMSE 2.112 against 2.255 |
+| 28 Dec 2026 | The own club's league position adds nothing. Multiplying inputs by the chance of 60+ minutes helps: 2.099 |
+| 28 Dec 2026 | Filip wrote `if_playing`. The points model now scores 2.099 and beats gradient boosting |
+| 28 Dec 2026 | Tried our own strength rating (Elo): as good as the league position, not better, so not used |

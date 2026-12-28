@@ -26,9 +26,9 @@ def test_the_prediction_function_never_sees_the_results():
         seen.extend(upcoming.columns)
         return pd.Series(0.0, index=upcoming.index)
 
-    split = one_step([match("2023-24", 1, 4)], [match("2023-24", 2, 5)])
-    evaluate(None, predict, [], split)
-    assert "position" in seen
+    new = match("2023-24", 2, 5) | {"value": 55}
+    evaluate(None, predict, [], one_step([match("2023-24", 1, 4)], [new]))
+    assert {"position", "value"} <= set(seen)
     assert not {"total_points", "minutes"} & set(seen)
 
 
