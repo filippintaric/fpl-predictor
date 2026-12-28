@@ -3,7 +3,12 @@ import pytest
 from helpers import match, table
 
 from fpl_predictor.baseline import last_n_average, position_average
-from fpl_predictor.features import injury_status, minutes_inputs, recent_minutes
+from fpl_predictor.features import (
+    injury_status,
+    inputs_by_gameweek,
+    minutes_inputs,
+    recent_minutes,
+)
 
 SEASON = "2023-24"
 
@@ -133,3 +138,53 @@ def test_minutes_inputs_has_one_row_per_match_with_all_inputs():
         "status": "d", "chance": 50, "opponent_position": 2, "price": 5.5,
         "position": "MID",
     }  # fmt: skip
+
+
+# --- all gameweeks ---
+
+
+def two_clubs(season, minutes):
+    """Player 1 of club 1 and player 2 of club 2 meet every gameweek."""
+    rows = [
+        {**match(season, gw, 0, player=player, minutes=m), "fixture": gw, "value": 50,
+         "club": player, "opponent": 3 - player, "club_goals": 2 - player,
+         "opponent_goals": player - 1}
+        for gw, m in enumerate(minutes, start=1)
+        for player in (1, 2)
+    ]  # fmt: skip
+    return table(*rows)
+
+
+def test_inputs_by_gameweek_has_every_match_with_its_minutes():
+    history = pd.concat(
+        [two_clubs("2022-23", [90] * 10), two_clubs(SEASON, [0, 30, 60])],
+        ignore_index=True,
+    )
+    result = inputs_by_gameweek(history, injuries("d", 50, gw=3), [SEASON])
+    player = result[result["player"] == 1]
+    assert player["gw"].tolist() == [1, 2, 3]
+    assert player["minutes"].tolist() == [0, 30, 60]
+    assert player["last_minutes"].tolist() == [90, 0, 30]
+    assert player["status"].tolist() == ["unknown", "unknown", "d"]
+
+
+def test_inputs_by_gameweek_skips_a_gameweek_without_any_past():
+    result = inputs_by_gameweek(two_clubs(SEASON, [90, 90]), injuries("a"), [SEASON])
+    assert result["gw"].unique().tolist() == [2]
+
+
+def test_later_results_change_no_earlier_input():
+    history = two_clubs(SEASON, [90, 0, 30, 60, 90, 90, 0, 90])
+    later = history["gw"] >= 7
+    nonsense = history.assign(
+        minutes=history["minutes"].mask(later, 1),
+        club_goals=history["club_goals"].mask(later, 50),
+    )
+    before = [
+        inputs_by_gameweek(rows, injuries("a"), [SEASON])
+        .query("gw <= 7")
+        .drop(columns="minutes")
+        for rows in (history, nonsense)
+    ]
+    assert len(before[0]) == 12
+    pd.testing.assert_frame_equal(*before)

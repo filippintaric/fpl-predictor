@@ -5,9 +5,16 @@ rows to predict, without their results. Every function returns one row per row o
 `upcoming`, with the same labels.
 """
 
+from collections.abc import Sequence
+
 import pandas as pd
 
 from fpl_predictor.baseline import last_n_average
+from fpl_predictor.evaluate import (
+    KNOWN_BEFORE_DEADLINE,
+    walk_forward,
+    with_last_season,
+)
 from fpl_predictor.league import opponent_position
 
 FULLY_AVAILABLE = "a"  # FPL's code. Others: d doubtful, i injured, s suspended,
@@ -65,3 +72,22 @@ def minutes_inputs(
         price=upcoming["value"] / 10,
         position=upcoming["position"],
     )
+
+
+def inputs_by_gameweek(
+    history: pd.DataFrame, injuries: pd.DataFrame, seasons: Sequence[str]
+) -> pd.DataFrame:
+    """The inputs as they were before each deadline, one row per player per match.
+
+    `minutes` is what happened afterwards: for learning and for scoring, not an input.
+    """
+    weeks = []
+    for season in seasons:
+        for past, upcoming in walk_forward(with_last_season(history, season), [season]):
+            if past.empty:  # the very first gameweek
+                continue
+            known = [c for c in KNOWN_BEFORE_DEADLINE if c in upcoming]
+            inputs = minutes_inputs(past, upcoming[known], injuries)
+            what_happened = upcoming[["season", "gw", "player", "fixture", "minutes"]]
+            weeks.append(what_happened.join(inputs))
+    return pd.concat(weeks, ignore_index=True)

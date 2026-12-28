@@ -8,6 +8,12 @@ from collections.abc import Callable, Sequence
 
 import numpy as np
 import pandas as pd
+from sklearn.base import ClassifierMixin, clone
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from fpl_predictor.baseline import last_n_average, position_average
 from fpl_predictor.evaluate import (
@@ -15,10 +21,19 @@ from fpl_predictor.evaluate import (
     TUNING_SEASONS,
     Split,
     walk_forward,
+    with_last_season,
 )
+from fpl_predictor.features import inputs_by_gameweek
 from fpl_predictor.history import load_history
+from fpl_predictor.injuries import load_injuries
 
 OUTCOMES = ["none", "under_60", "60_plus"]  # FPL gives 0, 1 and 2 points for these
+NUMBERS = [
+    "played_share", "played_60_share", "last_minutes", "opponent_position", "price",
+]  # fmt: skip
+CATEGORIES = ["status", "position"]
+INPUTS = [*NUMBERS, "chance", *CATEGORIES]
+FIRST_SEASON = "2016-17"  # only for learning
 
 # Gets (past, upcoming) and returns one column per outcome, for each row of upcoming.
 PredictChances = Callable[[pd.DataFrame, pd.DataFrame], pd.DataFrame]
@@ -41,10 +56,11 @@ def predict_chances(
 ) -> pd.DataFrame:
     """Predict every gameweek of `seasons`: one row per player per match."""
     weeks = []
-    for past, upcoming in split(history, seasons):
-        known = [c for c in KNOWN_BEFORE_DEADLINE if c in upcoming]
-        chances = predict(past, upcoming[known])  # the results stay hidden
-        weeks.append(upcoming.join(chances[OUTCOMES]))
+    for season in seasons:
+        for past, upcoming in split(with_last_season(history, season), [season]):
+            known = [c for c in KNOWN_BEFORE_DEADLINE if c in upcoming]
+            chances = predict(past, upcoming[known])  # the results stay hidden
+            weeks.append(upcoming.join(chances[OUTCOMES]))
     return pd.concat(weeks, ignore_index=True)
 
 
@@ -97,12 +113,75 @@ def last_4_chances(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+# --- the model ---
+
+
+def logistic_regression(columns: Sequence[str] = INPUTS):
+    """A logistic regression that uses these input columns."""
+    # Only the chance has gaps: no snapshot. The status "unknown" then tells the model.
+    fill_gaps = SimpleImputer(
+        strategy="constant", fill_value=100, keep_empty_features=True
+    )
+    prepare = ColumnTransformer(
+        [
+            # Same scale for all numbers, so their weights can be compared.
+            ("numbers", StandardScaler(), [c for c in NUMBERS if c in columns]),
+            (
+                "chance",
+                make_pipeline(fill_gaps, StandardScaler()),
+                [c for c in ["chance"] if c in columns],
+            ),
+            # One yes/no column per status and per position.
+            (
+                "categories",
+                OneHotEncoder(handle_unknown="ignore"),
+                [c for c in CATEGORIES if c in columns],
+            ),
+        ]
+    )
+    return make_pipeline(prepare, LogisticRegression(max_iter=1000))
+
+
+def predict_with_model(
+    inputs: pd.DataFrame, model: ClassifierMixin, seasons: Sequence[str]
+) -> pd.DataFrame:
+    """Predict each season with a model that learned from all earlier seasons."""
+    predicted = []
+    for season in seasons:
+        earlier = inputs[inputs["season"] < season]
+        upcoming = inputs[inputs["season"] == season]
+        fitted = clone(model).fit(earlier, outcome(earlier["minutes"]))
+        chances = pd.DataFrame(
+            fitted.predict_proba(upcoming),
+            columns=fitted.classes_,  # scikit-learn's own order, not ours
+            index=upcoming.index,
+        )
+        predicted.append(upcoming.join(chances[OUTCOMES]))
+    return pd.concat(predicted, ignore_index=True)
+
+
 def main() -> None:
     try:
         history = load_history()
+        injuries = load_injuries(history)
     except OSError as error:
-        sys.exit(f"No data yet ({error}). Run: uv run fpl-history")
+        sys.exit(f"No data yet ({error}). Run: uv run fpl-history and fpl-injuries")
 
-    results = predict_chances(history, last_4_chances, TUNING_SEASONS)
+    history = history[history["season"] <= TUNING_SEASONS[-1]]
+    inputs = inputs_by_gameweek(history, injuries, [FIRST_SEASON, *TUNING_SEASONS])
+    methods = {
+        "last 4 matches": predict_chances(history, last_4_chances, TUNING_SEASONS),
+        "logistic regression": predict_with_model(
+            inputs, logistic_regression(), TUNING_SEASONS
+        ),
+    }
     print(f"Tuning seasons {TUNING_SEASONS[0]} to {TUNING_SEASONS[-1]}\n")
-    print(pd.DataFrame({"last 4 matches": chance_errors(results)}).T.round(3).to_string())
+    errors = {name: chance_errors(results) for name, results in methods.items()}
+    print(pd.DataFrame(errors).T.round(3).to_string())
+
+    print("\nLog loss per season")
+    per_season = {
+        name: {s: chance_errors(rows)["log loss"] for s, rows in results.groupby("season")}
+        for name, results in methods.items()
+    }
+    print(pd.DataFrame(per_season).round(3).to_string())

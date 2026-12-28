@@ -8,8 +8,10 @@ from fpl_predictor.minutes import (
     OUTCOMES,
     chance_errors,
     last_4_chances,
+    logistic_regression,
     outcome,
     predict_chances,
+    predict_with_model,
 )
 
 THIS = "2023-24"
@@ -138,3 +140,79 @@ def test_later_minutes_change_no_earlier_prediction():
 
     assert len(before(history)) == 6
     pd.testing.assert_frame_equal(before(history), before(nonsense))
+
+
+# --- the model ---
+
+
+def inputs(season, minutes_by_share, **changes):
+    """20 rows for each pair of (share of 60+ matches, minutes in the next match)."""
+    rows = [
+        {"season": season, "gw": 1, "player": 1, "fixture": 1, "minutes": minutes,
+         "played_share": share, "played_60_share": share, "last_minutes": share * 90,
+         "status": "a", "chance": 100.0, "opponent_position": 10, "price": 5.0,
+         "position": "MID", **changes}
+        for share, minutes in minutes_by_share * 20
+    ]  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+# In the past, regulars played on, others stayed out, and those in between came on.
+PAST = inputs("2022-23", [(1.0, 90), (0.0, 0), (0.5, 30)])
+
+
+def test_model_learns_from_earlier_seasons():
+    rows = pd.concat([PAST, inputs(THIS, [(1.0, 0), (0.0, 0)])], ignore_index=True)
+    predicted = predict_with_model(rows, logistic_regression(), [THIS])
+    assert len(predicted) == 40
+    assert predicted[OUTCOMES].iloc[0].idxmax() == "60_plus"
+    assert predicted[OUTCOMES].iloc[1].idxmax() == "none"
+    chance_errors(predicted)  # accepts the chances
+
+
+def test_model_does_not_learn_from_the_season_it_predicts_or_later():
+    chances = [
+        predict_with_model(
+            pd.concat(
+                [PAST, inputs(THIS, [(1.0, m), (0.0, m)]), inputs("2024-25", [(1.0, m)])],
+                ignore_index=True,
+            ),
+            logistic_regression(),
+            [THIS],
+        )[OUTCOMES]
+        for m in (0, 90)
+    ]
+    pd.testing.assert_frame_equal(*chances)
+
+
+def test_model_handles_a_missing_snapshot_and_a_status_it_never_saw():
+    rows = pd.concat(
+        [
+            PAST,
+            inputs(THIS, [(1.0, 90)], status="unknown", chance=float("nan")),
+            inputs(THIS, [(1.0, 90)], status="s", chance=0.0),
+        ],
+        ignore_index=True,
+    )
+    chance_errors(predict_with_model(rows, logistic_regression(), [THIS]))
+
+
+def test_model_can_learn_from_seasons_without_any_snapshot():
+    # Like 2016-17: no injury information at all.
+    past = PAST.assign(status="unknown", chance=float("nan"))
+    rows = pd.concat([past, inputs(THIS, [(1.0, 90)])], ignore_index=True)
+    chance_errors(predict_with_model(rows, logistic_regression(), [THIS]))
+
+
+def test_model_refuses_a_gap_in_any_other_input():
+    rows = pd.concat([PAST, inputs(THIS, [(1.0, 90)], price=float("nan"))])
+    with pytest.raises(ValueError, match="NaN"):
+        predict_with_model(rows, logistic_regression(), [THIS])
+
+
+def test_an_input_can_be_left_out():
+    columns = ["played_60_share", "position"]
+    rows = pd.concat([PAST, inputs(THIS, [(1.0, 90)])], ignore_index=True)
+    needed = rows[["season", "minutes", *columns]]
+    predicted = predict_with_model(needed, logistic_regression(columns), [THIS])
+    assert predicted[OUTCOMES].iloc[0].idxmax() == "60_plus"

@@ -45,6 +45,15 @@ def walk_forward(
             yield (past, upcoming)
 
 
+def with_last_season(history: pd.DataFrame, season: str) -> pd.DataFrame:
+    """The rows of `season` and of the season before it.
+
+    Nothing we use looks further back, and a smaller table is much faster.
+    """
+    last_season = history.loc[history["season"] < season, "season"].max()
+    return history[history["season"].isin([last_season, season])]
+
+
 def evaluate(
     history: pd.DataFrame,
     predict: Predict,

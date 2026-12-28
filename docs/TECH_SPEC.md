@@ -239,6 +239,23 @@ the position's average, so no chance is 0:
 | Last 10 matches | 0.637 | 0.352 |
 | Last 20 matches | 0.667 | 0.377 |
 
+**First model: logistic regression** (scikit-learn, default settings), with all inputs
+above. To predict a season, it learns from all earlier seasons. 2016-17 is only for
+learning.
+
+| | Log loss | Brier score |
+|---|---|---|
+| Last 4 matches | 0.619 | 0.331 |
+| Logistic regression | **0.526** | **0.292** |
+
+- Better in every tuning season, from 0.584 against 0.638 in 2017-18 to 0.456 against
+  0.567 in 2023-24.
+- Half of the gain comes from players FPL lists as available. Players listed as
+  unavailable give 12%: many of them have left the club, so they are easy to predict.
+- The chances mostly come true: of players given 70-90% for 60+ minutes (82% on average),
+  80% played 60+. Weak spot: above 50% for 1-59 minutes is too sure (3,155 rows, 58% on
+  average, 48% true).
+
 `uv run fpl-minutes` prints the score to beat. For minutes, recent matches say more than for points, where 10 was the better length.
 
 ### Points (milestone 2)
@@ -350,6 +367,7 @@ PuLP are added when their milestone starts. No containers.
 | 18 | Early in the season, last season's final position counts, until a club has played 5 matches; promoted clubs get 19 | This season's table only | A table after one or two matches is mostly luck. The 5 is a guess, to be tested | Filip, 27 Dec |
 | 19 | Score predicted chances with log loss, and report the Brier score too | Brier score; how often the likeliest outcome was right | Punishes being sure and wrong the most, and the models are trained on it | Filip, 27 Dec |
 | 20 | The minutes model must beat the last 4 matches plus one average match (log loss 0.619) | Other lengths; at least 1% (0.713) or 8% (0.620) for each outcome | Lowest log loss, nearly tied with 3 and 5 matches. An outcome that didn't happen in 4 matches still follows in 5 to 11% of cases | Filip, 27 Dec |
+| 21 | The minutes model learns once per season, from all earlier seasons | Again every gameweek | Much faster, and it can't see the season it predicts | Claude, approved by Filip, 27 Dec |
 
 ## 11. Open decisions
 

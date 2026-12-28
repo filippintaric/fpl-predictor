@@ -75,7 +75,8 @@ Each step ends with Filip's review. Work happens on the branch `minutes-model`.
   - [x] Filip decides on the measure: log loss
   - [x] A simple prediction to beat, as in milestone 1: log loss 0.619
 - [ ] **Step 4. Minutes model**
-  - [ ] A simple model first, then a stronger one
+  - [x] A simple model first: logistic regression, log loss 0.526
+  - [ ] A stronger model, compared with the simple one
   - [ ] Try recent minutes over fewer than 10 matches
   - [ ] Leave out each input in turn: does it help?
 - [ ] **Step 5. Points model**
@@ -112,3 +113,4 @@ Each gets detailed steps when it starts.
 | 27 Dec 2026 | `league_table` works; 119 tests pass |
 | 27 Dec 2026 | Log loss chosen for predicted chances. Best simple predictions: last 3 to 5 matches, about 0.62 |
 | 27 Dec 2026 | Minutes model must beat the last 4 matches: log loss 0.619 |
+| 27 Dec 2026 | Logistic regression beats it in all seven tuning seasons: 0.526 |
