@@ -5,7 +5,7 @@ rows to predict, without their results. Every function returns one row per row o
 `upcoming`, with the same labels.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import pandas as pd
 
@@ -104,19 +104,21 @@ def points_inputs(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.DataFrame:
 
 
 def inputs_by_gameweek(
-    history: pd.DataFrame, injuries: pd.DataFrame, seasons: Sequence[str]
+    history: pd.DataFrame,
+    seasons: Sequence[str],
+    make_inputs: Callable[[pd.DataFrame, pd.DataFrame], pd.DataFrame],
 ) -> pd.DataFrame:
     """The inputs as they were before each deadline, one row per player per match.
 
-    `minutes` is what happened afterwards: for learning and for scoring, not an input.
+    `make_inputs` gets (past, upcoming), like `recent_minutes`. `minutes` and
+    `total_points` are what happened afterwards: for learning and scoring, not inputs.
     """
+    labels = ["season", "gw", "player", "fixture", "minutes", "total_points"]
     weeks = []
     for season in seasons:
         for past, upcoming in walk_forward(with_last_season(history, season), [season]):
             if past.empty:  # the very first gameweek
                 continue
             known = [c for c in KNOWN_BEFORE_DEADLINE if c in upcoming]
-            inputs = minutes_inputs(past, upcoming[known], injuries)
-            what_happened = upcoming[["season", "gw", "player", "fixture", "minutes"]]
-            weeks.append(what_happened.join(inputs))
+            weeks.append(upcoming[labels].join(make_inputs(past, upcoming[known])))
     return pd.concat(weeks, ignore_index=True)

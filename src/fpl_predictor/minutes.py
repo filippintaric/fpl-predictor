@@ -24,7 +24,7 @@ from fpl_predictor.evaluate import (
     walk_forward,
     with_last_season,
 )
-from fpl_predictor.features import inputs_by_gameweek
+from fpl_predictor.features import inputs_by_gameweek, minutes_inputs
 from fpl_predictor.history import load_history
 from fpl_predictor.injuries import load_injuries
 
@@ -162,22 +162,54 @@ def predict_with_model(
     inputs: pd.DataFrame, model: Pipeline, seasons: Sequence[str]
 ) -> pd.DataFrame:
     """Predict each season with a model that learned from all earlier seasons."""
-    gaps = inputs[inputs.columns.intersection([*NUMBERS, *CATEGORIES])].isna().any()
-    if gaps.any():  # gradient boosting would accept them without a word
+    refuse_gaps(inputs, [*NUMBERS, *CATEGORIES])
+    predicted = [
+        _learn_and_predict(
+            model, inputs[inputs["season"] < season], inputs[inputs["season"] == season]
+        )
+        for season in seasons
+    ]
+    return pd.concat(predicted, ignore_index=True)
+
+
+def honest_chances(inputs: pd.DataFrame, model: Pipeline) -> pd.DataFrame:
+    """Chances for every row, each from a model that hadn't seen its result.
+
+    The points model learns from these. With chances from a model that had seen the
+    results, it would trust them too much.
+
+    The first season has no earlier one to learn from. Its gameweeks are split into
+    five groups, and each group is predicted by a model that learned from the others.
+    """
+    first_season, *later = sorted(inputs["season"].unique())
+    first = inputs[inputs["season"] == first_season]
+    group = first["gw"] % 5
+    predicted = [
+        _learn_and_predict(model, first[group != g], first[group == g])
+        for g in sorted(group.unique())
+    ]
+    return pd.concat(
+        [*predicted, predict_with_model(inputs, model, later)], ignore_index=True
+    )
+
+
+def refuse_gaps(inputs: pd.DataFrame, columns: Sequence[str]) -> None:
+    """Stop if there are gaps. Gradient boosting would accept them without a word."""
+    gaps = inputs[inputs.columns.intersection(columns)].isna().any()
+    if gaps.any():
         raise ValueError(f"Gaps in the inputs: {list(gaps[gaps].index)}")
 
-    predicted = []
-    for season in seasons:
-        earlier = inputs[inputs["season"] < season]
-        upcoming = inputs[inputs["season"] == season]
-        fitted = clone(model).fit(earlier, outcome(earlier["minutes"]))
-        chances = pd.DataFrame(
-            fitted.predict_proba(upcoming),
-            columns=fitted.classes_,  # scikit-learn's own order, not ours
-            index=upcoming.index,
-        )
-        predicted.append(upcoming.join(chances[OUTCOMES]))
-    return pd.concat(predicted, ignore_index=True)
+
+def _learn_and_predict(
+    model: Pipeline, known: pd.DataFrame, upcoming: pd.DataFrame
+) -> pd.DataFrame:
+    fitted = clone(model).fit(known, outcome(known["minutes"]))
+    chances = pd.DataFrame(
+        fitted.predict_proba(upcoming),
+        columns=fitted.classes_,  # scikit-learn's own order, not ours
+        index=upcoming.index,
+    )
+    return upcoming.join(chances[OUTCOMES])
 
 
 def main() -> None:
@@ -188,7 +220,11 @@ def main() -> None:
         sys.exit(f"No data yet ({error}). Run: uv run fpl-history and fpl-injuries")
 
     history = history[history["season"] <= TUNING_SEASONS[-1]]
-    inputs = inputs_by_gameweek(history, injuries, [FIRST_SEASON, *TUNING_SEASONS])
+    inputs = inputs_by_gameweek(
+        history,
+        [FIRST_SEASON, *TUNING_SEASONS],
+        lambda past, upcoming: minutes_inputs(past, upcoming, injuries),
+    )
     methods = {
         "last 4 matches": predict_chances(history, last_4_chances, TUNING_SEASONS),
         "logistic regression": predict_with_model(

@@ -159,7 +159,9 @@ def test_inputs_by_gameweek_has_every_match_with_its_minutes():
         [two_players("2022-23", [90] * 10), two_players(SEASON, [0, 30, 60])],
         ignore_index=True,
     )
-    result = inputs_by_gameweek(history, injuries("d", 50, gw=3), [SEASON])
+    result = inputs_by_gameweek(
+        history, [SEASON], lambda *tables: minutes_inputs(*tables, injuries("d", 50, gw=3))
+    )
     player = result[result["player"] == 1]
     assert player["gw"].tolist() == [1, 2, 3]
     assert player["minutes"].tolist() == [0, 30, 60]
@@ -168,7 +170,9 @@ def test_inputs_by_gameweek_has_every_match_with_its_minutes():
 
 
 def test_inputs_by_gameweek_skips_a_gameweek_without_any_past():
-    result = inputs_by_gameweek(two_players(SEASON, [90, 90]), injuries("a"), [SEASON])
+    result = inputs_by_gameweek(
+        two_players(SEASON, [90, 90]), [SEASON], recent_minutes
+    )
     assert result["gw"].unique().tolist() == [2]
 
 
@@ -177,7 +181,7 @@ def test_later_results_change_no_earlier_input():
     later = history["gw"] >= 7
     nonsense = history.assign(minutes=history["minutes"].mask(later, 1))
     before = [
-        inputs_by_gameweek(rows, injuries("a"), [SEASON])
+        inputs_by_gameweek(rows, [SEASON], recent_minutes)
         .query("gw <= 7")
         .drop(columns="minutes")
         for rows in (history, nonsense)

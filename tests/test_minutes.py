@@ -9,6 +9,7 @@ from fpl_predictor.minutes import (
     OUTCOMES,
     chance_errors,
     gradient_boosting,
+    honest_chances,
     last_4_chances,
     logistic_regression,
     outcome,
@@ -241,3 +242,21 @@ def test_gradient_boosting_gives_the_same_result_every_time():
         predict_with_model(rows, gradient_boosting(), [THIS]) for _ in range(2)
     )
     pd.testing.assert_frame_equal(first, second)
+
+
+def test_honest_chances_never_come_from_a_model_that_saw_the_result():
+    # The first season has no earlier one, so its gameweeks are split into groups.
+    first = pd.concat([PAST.assign(gw=gw) for gw in range(1, 11)])
+    rows = pd.concat([first, inputs(THIS, [(1.0, 90)])], ignore_index=True)
+    changed = rows.assign(minutes=rows["minutes"].mask(rows["gw"] == 3, 30))
+
+    def chances_in_gameweek_3(table):
+        chances = honest_chances(table, logistic_regression())
+        assert len(chances) == len(rows)
+        chance_errors(chances)
+        first_season = chances["season"] == "2022-23"
+        return chances.loc[first_season & (chances["gw"] == 3), OUTCOMES]
+
+    pd.testing.assert_frame_equal(
+        chances_in_gameweek_3(rows), chances_in_gameweek_3(changed)
+    )

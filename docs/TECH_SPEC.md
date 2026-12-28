@@ -288,8 +288,26 @@ difference lies in 95% of 2,000 random re-draws of the gameweeks:
 
 ### Points (milestone 2)
 
-**Proposed:** start with a simple linear model, then gradient boosting (many small
-decision trees added together). Keep the more complex one only if it's clearly better.
+**Linear regression** predicts the points in one match. `uv run fpl-points` prints the
+comparison (tuning seasons, 165,062 player-gameweeks):
+
+| | RMSE | MAE | RMSE, those who played | Real points of the 20 highest predictions |
+|---|---|---|---|---|
+| Last 10 matches | 2.255 | 1.261 | 3.160 | 4.55 |
+| **Linear regression** | **2.112** | 1.188 | **3.017** | **5.04** |
+| Gradient boosting | 2.104 | **1.126** | 3.019 | 5.03 |
+
+- **It beats the last 10 matches** by the rule set beforehand: lower in all seven seasons
+  and in all 2,000 re-draws (0.135 to 0.152 lower in 95% of them).
+- **Gradient boosting doesn't replace it.** It's 0.008 better, where the rule asks for
+  0.01, and it's worse in 2017-18 and 2020-21. It does have the lower MAE, mostly because
+  it's closer to 0 for players who don't play.
+- High predictions come true better than before: above 5 points, the last 10 matches said
+  6.5 on average and players scored 4.9. Linear regression said 6.1, and they scored 6.3.
+- **Honest chances.** The chances of minutes come from a model that hadn't seen the result.
+  2016-17 has no earlier season, so its gameweeks are split into five groups, each
+  predicted by a model that learned from the others. That season is never scored.
+
 Predicting goals, assists and clean sheets separately is an option for later.
 
 **Inputs** (chosen by Filip): the three chances from the minutes model, average points in
@@ -373,7 +391,7 @@ src/fpl_predictor/
   features.py    model inputs (Filip)                     milestone 2
   league.py      league table before a deadline (Filip)   milestone 2
   minutes.py     chance of 0, 1-59 or 60+ minutes         milestone 2
-  models.py      points model                             milestone 2
+  points.py      points per match                         milestone 2
   optimiser.py   squad rules (Filip)                      milestone 3
   replay.py      play a past season week by week          milestone 4
 tests/           one file per module
@@ -411,6 +429,7 @@ PuLP are added when their milestone starts. No containers.
 | 22 | Minutes model: add the shares over the last 3 matches, drop the opponent's position | Keep the first set of inputs | An input stays only if it helps: the last 3 improve all seven seasons, the opponent changes nothing | Filip, 28 Dec |
 | 23 | Gradient boosting replaces logistic regression for minutes only if its log loss is at least 0.005 lower and it's better in all seven tuning seasons. Decided before the comparison | Any improvement counts | A stronger model is harder to explain, so it must earn its place | Filip, 28 Dec |
 | 24 | Seven inputs for the points model: chances of minutes, recent points, own club's and opponent's league position, home, position, price | Also threat, creativity or expected goals | Football knowledge first, then measure each one | Filip, 28 Dec |
+| 25 | A points model beats the last 10 matches if its RMSE is lower in all seven tuning seasons and in at least 95% of 2,000 random re-draws of the gameweeks. Gradient boosting replaces the simple model if its RMSE is at least 0.01 lower, also in all seven. Decided before the comparison | Any improvement counts | Points are mostly luck, so small differences need a check | Filip, 28 Dec |
 
 ## 11. Open decisions
 
@@ -418,4 +437,5 @@ PuLP are added when their milestone starts. No containers.
 |---|---|---|
 | Where do past average-manager scores come from? | Look for a source first; without one, compare only with the baseline squad | Milestone 4 |
 | Older seasons have no defensive points. How do we predict them for 2025-26 onwards? | Predict points without them, then add a separate estimate | Milestone 2 |
-| Which error improvement counts as clearly better? | Lower RMSE in every tuning season, with a 95% range that excludes 0 | End of milestone 1 |
+| Do bookmakers' odds help? | Ask the owner of football-data.co.uk first: the terms are unclear about training models. Only odds from before our deadline | After the first points model |
+| Does our own strength rating (Elo) beat the league position? | Try it: no new data needed | After the first points model |
