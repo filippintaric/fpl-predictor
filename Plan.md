@@ -3,23 +3,24 @@
 Where things stand and what's next. Updated at the end of every step.
 What and why: [PRD](docs/PRD.md). How: [tech spec](docs/TECH_SPEC.md).
 
-**Last updated:** 28 Dec 2026
+**Last updated:** 30 Dec 2026
 
 ## Now
 
-- **Current:** milestone 2, step 6. Publish the results.
-- **Next:** milestone 3, the squad optimiser.
+- **Current:** milestone 3, step 6. Publish the results.
+- **Next:** milestone 4, transfers and the replay.
 - **Waiting for Filip:**
   - [ ] Review step 3: `injuries.py`
   - [ ] Review the snapshot script (step 1)
+  - [ ] Review milestone 3, step 3: `lineup.py`
 
 ## Milestones
 
 | # | Milestone | Status | Done when |
 |---|---|---|---|
 | 1 | Trustworthy data and a baseline | Done, 27 Dec 2026 | The results table shows the score to beat, and the README is on GitHub |
-| 2 | Minutes and points models | In progress | RMSE beats the baseline on the tuning seasons |
-| 3 | Squad optimiser | Not started | It picks a legal squad, 11 and captain for any gameweek |
+| 2 | Minutes and points models | Done, 28 Dec 2026 | RMSE beats the baseline on the tuning seasons |
+| 3 | Squad optimiser | In progress | It picks a legal squad, 11 and captain for any gameweek |
 | 4 | Transfers, replay and final test | Not started | Both final-test seasons are replayed once and reported |
 | 5 | Live play | Not started | It suggests moves before each deadline and logs them |
 | | **Version 1 finished** | | |
@@ -91,17 +92,45 @@ Each step ends with Filip's review. Work happens on the branch `minutes-model`.
   - [x] Filip writes `if_playing` and drops the own club: RMSE 2.099
   - [x] Our own strength rating (Elo) instead of the league position? No: as good, not better
   - [x] Beat RMSE 2.255 on the tuning seasons: 2.099
-- [ ] **Step 6. Publish the results**
+- [x] **Step 6. Publish the results**
   - [x] README with both models
   - [x] Pull request on GitHub
-  - [ ] Filip reads and merges it
+  - [x] Filip read it and had it merged
 - **Later:** bookmakers' odds, if the owner of the data agrees
 
-## Milestones 3 to 5, in outline
+## Milestone 3: squad optimiser
+
+Each step ends with Filip's review. Work happens on the branch `squad-optimiser`.
+Each gameweek gets a new squad from scratch. Transfers come in milestone 4.
+
+- [x] **Step 1. The squad: 15 players**
+  - [x] Check the rules on FPL's official page
+  - [x] Check that a legal squad exists in all 265 past gameweeks
+  - [x] Install PuLP and the HiGHS solver
+  - [x] Tests and an empty function for the rules
+  - [x] Filip writes the squad rules: positions, clubs, budget
+  - [x] Check the squads of all 265 past gameweeks: legal, and as good as a separate solver finds
+- [x] **Step 2. The starting 11 and the captain**
+  - [x] Tests, an empty function, and the new goal: the starting 11 plus the captain again
+  - [x] Filip writes the rules
+  - [x] Check all 265 past squads with separate code: legal, and as good as a separate solver finds
+- [x] **Step 3. What a squad really scored** (built, waiting for review)
+  - [x] Automatic substitutions and the vice-captain
+  - [x] Check with separately written code on all 265 past squads, and with random absences
+- [x] **Step 4. How much should the bench count?**
+  - [x] Filip decides: 10%, unless another value is clearly better
+  - [x] Measure on the tuning seasons: 10% stays, 64.1 real points per gameweek
+- [x] **Step 5. Do better predictions give better squads?**
+  - [x] Same optimiser with our model and with the last 10 matches: 64.1 against 58.8 real points
+- [ ] **Step 6. Publish the results**
+  - [x] README with the optimiser
+  - [x] Pull request on GitHub
+  - [ ] Filip reads and merges it
+
+## Milestones 4 and 5, in outline
 
 Each gets detailed steps when it starts.
 
-- **3. Optimiser:** squad rules (Filip), starting 11, captain, checks on past gameweeks.
 - **4. Replay:** transfers, week-by-week replay, then open the final-test seasons once.
 - **5. Live:** this season's results from the FPL API, reading the FPL terms, one
   command for suggestions, a log of every prediction, a private league with friends.
@@ -135,3 +164,10 @@ Each gets detailed steps when it starts.
 | 28 Dec 2026 | The own club's league position adds nothing. Multiplying inputs by the chance of 60+ minutes helps: 2.099 |
 | 28 Dec 2026 | Filip wrote `if_playing`. The points model now scores 2.099 and beats gradient boosting |
 | 28 Dec 2026 | Tried our own strength rating (Elo): as good as the league position, not better, so not used |
+| 28 Dec 2026 | Milestone 2 published. Milestone 3 started: squad rules confirmed on FPL's official page |
+| 30 Dec 2026 | Solver installed. Tests ready for Filip's `add_squad_rules` |
+| 30 Dec 2026 | Filip wrote `add_squad_rules`: legal and best squads in all 265 past gameweeks; 175 tests pass |
+| 30 Dec 2026 | Filip wrote `add_lineup_rules`: a legal 11 and captain in all 265 past gameweeks; 186 tests pass |
+| 30 Dec 2026 | A squad's real points can be calculated, with automatic substitutions; 205 tests pass |
+| 30 Dec 2026 | The bench counts 10% in the optimiser's goal: 64.1 real points per gameweek, against 63.4 with 0% |
+| 30 Dec 2026 | Our model's squads score 64.1 real points per gameweek, against 58.8 with the last 10 matches |
