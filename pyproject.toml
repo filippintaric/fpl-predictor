@@ -7,6 +7,7 @@ authors = [{ name = "Filip Pintaric" }]
 requires-python = ">=3.12"
 dependencies = [
     "pandas>=3.1.2",
+    "pulp[highs]>=4.4.0",
     "scikit-learn>=1.10.0",
 ]
 
