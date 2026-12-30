@@ -1,8 +1,8 @@
 # FPL predictor
 
 A model that plays Fantasy Premier League (FPL): it predicts how many points each player
-will score, and will use that to suggest a squad. Work in progress: the predictions work,
-and choosing the squad comes next.
+will score, and picks the best squad that FPL's rules allow. Work in progress: weekly
+transfers and the final test come next.
 
 - [Plan.md](Plan.md): what's done and what's next
 - [docs/PRD.md](docs/PRD.md): what we're building and why
@@ -10,9 +10,9 @@ and choosing the squad comes next.
 
 ## Results so far
 
-The error when predicting each player's points for the next gameweek, using only what
-was known before the deadline. Seasons 2017-18 to 2023-24, 165,062 predictions. Lower
-RMSE and MAE are better.
+**Predicting points.** The error when predicting each player's points for the next
+gameweek, using only what was known before the deadline. Seasons 2017-18 to 2023-24,
+165,062 predictions. Lower RMSE and MAE are better.
 
 | | RMSE | MAE | Real points of the top 20 |
 |---|---|---|---|
@@ -22,6 +22,19 @@ RMSE and MAE are better.
 
 "Top 20" are the 20 players with the highest prediction in each gameweek, and what they
 really scored on average. The model beats the last 10 matches in all seven seasons.
+
+**Choosing a squad.** The same optimiser picks a squad with each set of predictions. These
+are the real points it scored, substitutions included, in the same 265 gameweeks:
+
+| Predictions from | Real points per gameweek |
+|---|---|
+| **Our model** | **64.1** |
+| Average of the last 10 matches | 58.8 |
+
+Our model's squads score clearly more in six of the seven seasons, and about the same in
+2020-21. They also score more in all 2,000 random re-draws of the gameweeks. Each gameweek
+gets a new squad from scratch, which real managers normally can't do, so don't compare these
+points with theirs.
 
 These seven seasons were also used to choose the inputs, so the numbers may be slightly too
 good. The seasons 2024-25 and 2025-26 are kept closed for the final test.
@@ -33,8 +46,11 @@ good. The seasons 2024-25 and 2025-26 are kept closed for the final test.
    and price. Log loss 0.505, against 0.619 for the player's last 4 matches.
 2. **How many points?** A linear regression uses those chances, recent points, price,
    position, home or away, and the opponent's league position.
+3. **Which squad?** An optimiser (integer programming) picks 15 players, the starting 11
+   and the captain with the most predicted points, within the £100m budget and FPL's other
+   rules. The bench counts only 10%, because it's rarely needed.
 
-To predict a season, both learn only from earlier seasons.
+To predict a season, both models learn only from earlier seasons.
 
 **What we learned:**
 
@@ -42,6 +58,9 @@ To predict a season, both learn only from earlier seasons.
   regular starter and almost nothing to someone on the bench. Multiplying inputs by the
   chance of playing made the simple model as good as gradient boosting (2.099 and 2.104).
 - **Recent minutes matter most** for predicting minutes. The opponent doesn't matter there.
+- **An optimiser looks for mistakes.** It picks the players a model rates too high. With the
+  last 10 matches it promised 81 points per gameweek and got 59. With our model it promised
+  64 and got 64, substitutions included.
 - **Tried, but not used:** the own club's league position added nothing, and our own
   strength rating (Elo) was as good as the league position, but not better.
 
@@ -96,6 +115,13 @@ uv run fpl-minutes
 ```
 
 The same for the minutes model, compared with the last 4 matches.
+
+```bash
+uv run fpl-squads
+```
+
+Picks a squad for every past gameweek with both sets of predictions, and compares their real
+points. Takes about two minutes.
 
 ```bash
 uv run fpl-baseline

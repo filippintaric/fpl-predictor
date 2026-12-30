@@ -422,11 +422,58 @@ points are highest and every rule holds. **Filip writes the rules.**
 - **Transfers (milestone 4):** one free per week, up to five saved, 4 points for each
   extra. Selling returns only half of any price rise.
 
-These come from this season's feed, except the one free transfer a week, the 4-point
-cost and the captain's double points, which are common FPL knowledge. We check those
-against the official rules before building.
+Checked on FPL's [official rules page](https://fantasy.premierleague.com/en/help/rules)
+on 28 Dec 2026, and the squad numbers also against this season's feed.
 
-**Proposed library:** PuLP, because its rules read almost like the sentences above.
+**When a starter doesn't play,** meaning no minutes and no card:
+
+- The reserve goalkeeper replaces the goalkeeper.
+- Another starter is replaced by the first player on the bench who played and keeps the
+  formation legal. So the order of the bench matters.
+- If the captain plays no minutes, the vice-captain's points are doubled instead.
+
+Substitutes come in by their prediction, best first, and the vice-captain is the starter
+with the second-best prediction.
+
+**In milestone 3** each gameweek gets a new squad from scratch for £100.0m at that week's
+prices. That tests the rules and the predictions without transfers.
+
+**The bench counts 10%** in the optimiser's goal (decision 29). Real points per gameweek
+over the 265 tuning gameweeks, with substitutions:
+
+| Bench counts | Real points | Against 10% | Scores more than 10% in | Bench players who played |
+|---|---|---|---|---|
+| 0% | 63.4 | -0.6 | 10% of the re-draws | 16% |
+| **10%** | **64.1** | | | **85%** |
+| 20% | 63.7 | -0.3 | 17% | 91% |
+| 30% | 63.6 | -0.5 | 10% | 94% |
+
+10% has the best average, but the differences are too small to be sure: 95% of the re-draws
+put 0% between 1.6 points worse and 0.3 points better.
+
+**Better predictions give better squads** (decision 30). Real points per gameweek, with the
+same optimiser:
+
+| Predictions from | 2017-18 | 2018-19 | 2019-20 | 2020-21 | 2021-22 | 2022-23 | 2023-24 | All |
+|---|---|---|---|---|---|---|---|---|
+| **Our model** | 62.0 | 63.4 | 60.8 | 61.4 | 67.8 | 68.2 | 64.8 | **64.1** |
+| Last 10 matches | 59.6 | 55.4 | 53.5 | 61.1 | 61.6 | 60.2 | 60.4 | 58.8 |
+
+Our model's squads score more in all 2,000 re-draws. Separately written code gives a lead
+of 5.1 points, and 95% of its re-draws put it between 3.0 and 7.1. In 2020-21 the two are
+about equal: the separate code puts the last 10 matches 0.2 points ahead there.
+
+The two versions can choose different squads when several are equally good. The solver also
+stops once it's within 0.01% of the best score.
+
+The optimiser picks the players a model rates too high, so it shows how honest the
+predictions are. For the starting 11 and the captain, the last 10 matches promised 81.1
+points per gameweek and got 58.8. Our model promised 64.1 and got 64.1. What they
+got includes substitutions; without them, our model got 62.4.
+
+**Library:** PuLP, because its rules read almost like the sentences above, with the HiGHS
+solver. The solver's yes or no for each player is a column of the pandas table, so a rule
+is a filter and a sum.
 
 ## 8. Live tool (milestone 5)
 
@@ -452,13 +499,15 @@ src/fpl_predictor/
   minutes.py     chance of 0, 1-59 or 60+ minutes         milestone 2
   points.py      points per match                         milestone 2
   optimiser.py   squad rules (Filip)                      milestone 3
+  lineup.py      what a squad really scored               milestone 3
+  squads.py      compare squads from two predictions      milestone 3
   replay.py      play a past season week by week          milestone 4
 tests/           one file per module
 data/            not in git
 ```
 
 **Tools:** Python 3.12 with `uv`, `pytest`, and pandas for tables. scikit-learn and
-PuLP are added when their milestone starts. No containers.
+PuLP were added when their milestone started. No containers.
 
 ## 10. Decision log
 
@@ -491,6 +540,9 @@ PuLP are added when their milestone starts. No containers.
 | 25 | A points model beats the last 10 matches if its RMSE is lower in all seven tuning seasons and in at least 95% of 2,000 random re-draws of the gameweeks. Gradient boosting replaces the simple model if its RMSE is at least 0.01 lower, also in all seven. Decided before the comparison | Any improvement counts | Points are mostly luck, so small differences need a check | Filip, 28 Dec |
 | 26 | Points model: drop the own club's position. Multiply opponent, home, recent points and price by the chance of 60+ minutes, next to the inputs themselves | Keep all seven as they are; gradient boosting (2.104) | An input counts only if the player plays. RMSE 2.099 instead of 2.112, and the weights stay readable | Filip, 28 Dec |
 | 27 | Our own strength rating (Elo) replaces the opponent's league position if the RMSE is lower in at least 95% of 2,000 re-draws of the gameweeks. Fixed beforehand: 20 points per surprise, start at 1500, promoted clubs start at the average of the relegated ones, home advantage from 2016-17 | Search for the best values | It's still one input. Every search adds luck | Filip, 28 Dec |
+| 28 | HiGHS as the solver behind PuLP | CBC, the usual choice | PuLP 4 comes without a solver. HiGHS is 2 MB, CBC 77 MB | Filip, 30 Dec |
+| 29 | A bench player's predicted points count 10% in the optimiser's goal. 0%, 20% or 30% replaces it only if it scores more real points in at least 95% of 2,000 re-draws of the gameweeks. Decided before the comparison | Take whichever scores most | A bench place was needed in about 12% of the past gameweeks. The differences will be small, so the default needs a reason of its own | Filip, 30 Dec |
+| 30 | Our model gives better squads than the last 10 matches if they score more real points in at least 95% of 2,000 re-draws of the gameweeks. Same optimiser and same bench for both. Decided before the comparison | Compare only the averages | One season is mostly luck, so an average alone can mislead | Filip, 30 Dec |
 
 ## 11. Open decisions
 
