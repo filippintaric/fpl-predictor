@@ -42,6 +42,7 @@ collected after the matches and may contain later information.
 
 | Source | What it gives | Where it's kept |
 |---|---|---|
+| fplcache, FPL's feed every 6 hours since April 2021 | Injury news for gameweeks without a snapshot, average manager's scores | `data/raw/fplcache/` |
 | vaastav, `merged_gw.csv` | One row per player per match, 2016-17 to 2025-26 | `data/raw/vaastav/` |
 | vaastav, `players_raw.csv` and its git history | Position, club, permanent player code, past injury status | `data/raw/vaastav/` |
 | FPL live feed | Current status, news, prices, rules, deadlines | `data/raw/live/` |
@@ -49,7 +50,8 @@ collected after the matches and may contain later information.
 
 **Licence:** vaastav's code is under the MIT licence, but the licence file says the
 data belongs to FPL and Understat. So `data/` stays out of git, and we publish only
-code and results. The dataset gets credited in the README.
+code and results. The dataset gets credited in the README. fplcache is free to
+use (The Unlicense), but the data in it is also FPL's, so it stays out of git too.
 
 ### The clean table
 
@@ -109,6 +111,11 @@ snapshot's age.
 A gameweek is **usable** if a snapshot was saved after the previous deadline and before
 its own. That holds for **254 of 265 gameweeks from 2018-19 to 2024-25**, but only 11 of
 38 in 2025-26. The typical age is 34 to 79 hours, depending on the season.
+
+**Gaps filled later (decision 41).** 34 gameweeks without a usable snapshot now have one from
+fplcache, saved 0.5 to 6 hours before the deadline: 1 at the end of 2020-21, 2 in 2022-23, 1 in
+2023-24, 3 in 2024-25 and 27 in 2025-26. So every gameweek since 2021-22 has injury news. The
+other snapshots stayed as they were. The table above shows the time before that.
 
 **How we know nothing later slipped in:**
 
@@ -475,6 +482,115 @@ got includes substitutions; without them, our model got 62.4.
 solver. The solver's yes or no for each player is a column of the pandas table, so a rule
 is a filter and a sum.
 
+### Season replay (milestone 4)
+
+**What the data shows,** in the tuning seasons:
+
+- Clubs have no match in 3.8% of the club-gameweeks, and two or more in 4.1%.
+- Prices change rarely: 91% of the time they stay the same from one gameweek to the next.
+- 115 times, a player moved between two Premier League clubs during a season. The limit of
+  3 per club has to use the current club.
+
+**The calendar can leak the future.** The data only has the final calendar, with matches
+moved to the gameweek where they were really played. In January, nobody knew all of that.
+But the match numbers follow the calendar from before the season: in six of the seven tuning
+seasons, each block of ten numbers has all 20 clubs exactly once. About 4% of the matches in
+those seasons were moved. In 2020-21 the numbers are
+shifted by two matches after gameweek 1; with that shift, the calendar fits there too.
+
+So the next gameweek uses the real calendar, which is known at the deadline. Later
+gameweeks use the first calendar. That's a little less than a real manager knew.
+
+**Predictions for later gameweeks.** Everything about the player stays as it is at the
+deadline: club, price, form and injuries. Only the opponent and home or away change. Each
+distance has its own pair of models (decision 33), which learned what usually happens that
+many gameweeks after a deadline. RMSE for deadlines with five gameweeks left, for players
+with a match in the next one:
+
+| Gameweeks ahead | Next | 2nd | 3rd | 4th | 5th |
+|---|---|---|---|---|---|
+| **Separate models** | **2.10** | **2.15** | **2.20** | **2.23** | **2.24** |
+| One model for all | 2.10 | 2.16 | 2.21 | 2.24 | 2.26 |
+| Average of the last 10 matches | 2.27 | 2.27 | 2.30 | 2.33 | 2.34 |
+| Always 0 | 2.87 | 2.80 | 2.82 | 2.83 | 2.83 |
+
+For all players and the 2nd to 5th gameweek together, separate models are 0.014 better, and
+better in all seven seasons. They know that players come back. Average points of players who
+are out at the deadline:
+
+| | Real, 2nd | Real, 5th | One model, 5th | Separate, 5th |
+|---|---|---|---|---|
+| Injured | 0.28 | 0.69 | 0.18 | 0.77 |
+| Suspended | 1.53 | 1.94 | 0.39 | 2.01 |
+
+**Transfers.** One squad of 15 for the next few gameweeks, with its own starting 11 and
+captain for each of them. The goal is their predicted points together, minus 4 for each
+extra transfer. Instead of the £100.0m limit, the bought players may cost at most the bank
+plus the selling prices of the sold ones. Today's rules count for all seasons: one free
+transfer a week, at most five saved.
+
+**The replay** (`uv run fpl-replay`) has two separate parts. The first decides, and only gets what was known at the
+deadline. The second counts the real points. First result, looking one gameweek ahead and
+making every transfer that is expected to pay off that week:
+
+| Season | Points | Without any transfers | Transfers | Of them, extra |
+|---|---|---|---|---|
+| 2017-18 | 2,056 | 1,566 | 48 | 11 |
+| 2018-19 | 2,157 | 1,889 | 50 | 13 |
+| 2019-20 | 2,102 | 1,832 | 41 | 4 |
+| 2020-21 | 2,151 | 1,775 | 57 | 20 |
+| 2021-22 | 2,184 | 1,771 | 67 | 30 |
+| 2022-23 | 2,141 | 1,828 | 54 | 18 |
+| 2023-24 | 2,250 | 1,867 | 46 | 9 |
+| **Average** | **2,149** | **1,790** | **52** | **15** |
+
+Checked with separate code that counts money, free transfers and FPL's limits again for all
+265 gameweeks. Nonsense results, prices and injuries after a deadline didn't change any
+decision before it.
+
+**How far ahead (decision 34).** Looking further didn't help, so at first 1 gameweek stayed:
+
+| Gameweeks ahead | 1 | 3 | 5 |
+|---|---|---|---|
+| **Points per season** | **2,149** | 2,114 | 2,119 |
+| Better than 1 in | | 2 of 7 seasons | 1 of 7 seasons |
+| Points before paying for extra transfers | 2,209 | 2,197 | 2,216 |
+| Extra transfers per season | 15 | 21 | 24 |
+| Gain per transfer, promised | 3.8 | 4.9 | 5.3 |
+| Gain per transfer, real | 3.8 | 4.0 | 4.7 |
+
+The gain is the bought player's points minus the sold player's, over the gameweeks looked at.
+Looking further, the model promises more than it gets, and pays 4 points for extra transfers
+that a free one could make a week later. Before those costs, all three are about equal. The
+differences are small: in 2,000 re-draws of the gameweeks, 1 beats 3 in 86% and 5 in 81%.
+
+**Now: never pay for an extra transfer, and look 5 gameweeks ahead (decision 35).** Points
+per season:
+
+| Gameweeks ahead | 1 | 3 | 5 |
+|---|---|---|---|
+| Pays for extra transfers | 2,149 | 2,114 | 2,119 |
+| **Never pays** | 2,161 | 2,166 | **2,184** |
+| Never paying beats 2,149 in | 5 of 7 seasons | 5 of 7 | 6 of 7 |
+
+These numbers are from before decision 41. With the filled injury gaps, the chosen setting scores
+2,188.
+
+It's better than 2,149 in 84% of the re-draws, so it's likely but not certain. The model uses
+its free transfer every week: it doesn't see any value in saving one.
+
+What the replay leaves out:
+
+- Chips, and the two times FPL gave everyone unlimited transfers: after the Covid break in
+  2019-20 and at the World Cup in 2022-23.
+- Players can only be bought once their club has played or has a match this gameweek. This
+  matters in gameweek 1 of 2020-21, when four clubs had no match.
+- In 2025-26, everyone got five free transfers in gameweek 16.
+- Prices are the ones at the deadline. A real manager can also buy earlier in the week.
+
+**The final test** (`uv run fpl-final`): its rules and all frozen settings are in
+[FINAL_TEST.md](FINAL_TEST.md).
+
 ## 8. Live tool (milestone 5)
 
 - One command prints the suggested squad, captain and transfers, and saves the
@@ -498,6 +614,11 @@ src/fpl_predictor/
   league.py      league table before a deadline (Filip)   milestone 2
   minutes.py     chance of 0, 1-59 or 60+ minutes         milestone 2
   points.py      points per match                         milestone 2
+  ahead.py       points for the next few gameweeks        milestone 4
+  transfers.py   transfer rules (Filip)                   milestone 4
+  replay.py      a whole season, week by week             milestone 4
+  archive.py     FPL's old feeds: injuries, averages      milestone 4
+  final.py       the final test                           milestone 4
   optimiser.py   squad rules (Filip)                      milestone 3
   lineup.py      what a squad really scored               milestone 3
   squads.py      compare squads from two predictions      milestone 3
@@ -509,45 +630,7 @@ data/            not in git
 **Tools:** Python 3.12 with `uv`, `pytest`, and pandas for tables. scikit-learn and
 PuLP were added when their milestone started. No containers.
 
-## 10. Decision log
+## 10. Decisions
 
-| # | Decision | Alternatives | Why | Who, when |
-|---|---|---|---|---|
-| 1 | Version 1 has replay and live play, no chips | Everything; replay only; predictions only | Chips are the hardest to plan; live play gives a real record | Filip, 24 Dec |
-| 2 | Final test on 2024-25 and 2025-26, reported apart | Only 2025-26 | 2024-25 has injury data for 35 of 38 gameweeks, 2025-26 for 11 but has today's rules | Filip, 24 Dec |
-| 3 | Filip writes the baseline, split, features and optimiser rules | Claude writes all; Filip writes most | These are the parts interviewers ask about | Filip, 24 Dec |
-| 4 | README on GitHub after milestone 1, web page after version 1 | README only; private | Something to show early; the page needs live picks | Filip, 24 Dec |
-| 5 | Save the feed unchanged and compressed | Save chosen fields | Fields we don't need today may matter later; 186 KB a day | Claude, in review |
-| 6 | Ban `xP` | Use it from 2020-21 | It may contain information from after the matches | Filip, 26 Dec |
-| 7 | Work out the club from the match | Use the season's player list | The list leaks later transfers and is wrong for 85 to 458 rows a season | Claude, in review |
-| 8 | Fix the dataset to one version | Always take the newest | Same data every time, so results can be reproduced | Claude, in review |
-| 9 | Use a snapshot only if it's newer than the previous deadline | Reuse older ones | "Chance of playing next round" would be about the wrong gameweek | Claude, in review |
-| 10 | "Last 5 games" means the club's matches; missed ones count as 0 | The last 5 the player played in | Missing matches is part of what we predict | Filip, 27 Dec |
-| 11 | Fewer than 5 matches: fill up with the position's average | Average what exists; always the position's average | One good match shouldn't give a huge prediction | Filip, 27 Dec |
-| 12 | Last season counts, older ones don't | Start fresh; any season | Useful in August, while very old matches say little | Filip, 27 Dec |
-| 13 | Live snapshot by `launchd` at 10:00 and 18:00 | Run by hand | Missed days can't be recovered | Filip, 27 Dec |
-| 14 | The model must beat the last 10 matches (RMSE 2.255) | The last 5 (2.307); season average (2.277) | Tied with 20 for the lowest RMSE of the lengths tried; beating a weak baseline proves little | Filip, 27 Dec |
-| 15 | Minutes model predicts the chance of 3 outcomes | A number of minutes; only 60+ or not | Few players land near their average minutes | Filip, 27 Dec |
-| 16 | Inputs: recent minutes, injury status, price, opponent's league position | Days of rest, rivals for the position (later) | Football knowledge first, then measure each one | Filip, 27 Dec |
-| 17 | Learn from all seasons, with "unknown" injury status | Only from 2018-19 | The model must handle a missing status anyway: 27 of 38 gameweeks in 2025-26 | Filip, 27 Dec |
-| 18 | Early in the season, last season's final position counts, until a club has played 5 matches; promoted clubs get 19 | This season's table only | A table after one or two matches is mostly luck. The 5 is a guess, to be tested | Filip, 27 Dec |
-| 19 | Score predicted chances with log loss, and report the Brier score too | Brier score; how often the likeliest outcome was right | Punishes being sure and wrong the most, and the models are trained on it | Filip, 27 Dec |
-| 20 | The minutes model must beat the last 4 matches plus one average match (log loss 0.619) | Other lengths; at least 1% (0.713) or 8% (0.620) for each outcome | Lowest log loss, nearly tied with 3 and 5 matches. An outcome that didn't happen in 4 matches still follows in 5 to 11% of cases | Filip, 27 Dec |
-| 21 | The minutes model learns once per season, from all earlier seasons | Again every gameweek | Much faster, and it can't see the season it predicts | Claude, approved by Filip, 27 Dec |
-| 22 | Minutes model: add the shares over the last 3 matches, drop the opponent's position | Keep the first set of inputs | An input stays only if it helps: the last 3 improve all seven seasons, the opponent changes nothing | Filip, 28 Dec |
-| 23 | Gradient boosting replaces logistic regression for minutes only if its log loss is at least 0.005 lower and it's better in all seven tuning seasons. Decided before the comparison | Any improvement counts | A stronger model is harder to explain, so it must earn its place | Filip, 28 Dec |
-| 24 | Seven inputs for the points model: chances of minutes, recent points, own club's and opponent's league position, home, position, price | Also threat, creativity or expected goals | Football knowledge first, then measure each one | Filip, 28 Dec |
-| 25 | A points model beats the last 10 matches if its RMSE is lower in all seven tuning seasons and in at least 95% of 2,000 random re-draws of the gameweeks. Gradient boosting replaces the simple model if its RMSE is at least 0.01 lower, also in all seven. Decided before the comparison | Any improvement counts | Points are mostly luck, so small differences need a check | Filip, 28 Dec |
-| 26 | Points model: drop the own club's position. Multiply opponent, home, recent points and price by the chance of 60+ minutes, next to the inputs themselves | Keep all seven as they are; gradient boosting (2.104) | An input counts only if the player plays. RMSE 2.099 instead of 2.112, and the weights stay readable | Filip, 28 Dec |
-| 27 | Our own strength rating (Elo) replaces the opponent's league position if the RMSE is lower in at least 95% of 2,000 re-draws of the gameweeks. Fixed beforehand: 20 points per surprise, start at 1500, promoted clubs start at the average of the relegated ones, home advantage from 2016-17 | Search for the best values | It's still one input. Every search adds luck | Filip, 28 Dec |
-| 28 | HiGHS as the solver behind PuLP | CBC, the usual choice | PuLP 4 comes without a solver. HiGHS is 2 MB, CBC 77 MB | Filip, 30 Dec |
-| 29 | A bench player's predicted points count 10% in the optimiser's goal. 0%, 20% or 30% replaces it only if it scores more real points in at least 95% of 2,000 re-draws of the gameweeks. Decided before the comparison | Take whichever scores most | A bench place was needed in about 12% of the past gameweeks. The differences will be small, so the default needs a reason of its own | Filip, 30 Dec |
-| 30 | Our model gives better squads than the last 10 matches if they score more real points in at least 95% of 2,000 re-draws of the gameweeks. Same optimiser and same bench for both. Decided before the comparison | Compare only the averages | One season is mostly luck, so an average alone can mislead | Filip, 30 Dec |
-
-## 11. Open decisions
-
-| Question | Recommendation | Decide in |
-|---|---|---|
-| Where do past average-manager scores come from? | Look for a source first; without one, compare only with the baseline squad | Milestone 4 |
-| Older seasons have no defensive points. How do we predict them for 2025-26 onwards? | Predict points without them, then add a separate estimate | Milestone 2 |
-| Do bookmakers' odds help? | Ask the owner of football-data.co.uk first: the terms are unclear about training models. Only odds from before our deadline | After the first points model |
+All decisions, with their options and numbers, and the open questions are in
+[DECISIONS.md](DECISIONS.md).

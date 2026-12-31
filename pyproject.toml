@@ -20,6 +20,7 @@ fpl-minutes = "fpl_predictor.minutes:main"
 fpl-points = "fpl_predictor.points:main"
 fpl-squads = "fpl_predictor.squads:main"
 fpl-replay = "fpl_predictor.replay:main"
+fpl-final = "fpl_predictor.final:main"
 
 [build-system]
 requires = ["uv_build>=0.13.0,<0.14.0"]

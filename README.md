@@ -6,7 +6,8 @@ transfers and the final test come next.
 
 - [Plan.md](Plan.md): what's done and what's next
 - [docs/PRD.md](docs/PRD.md): what we're building and why
-- [docs/TECH_SPEC.md](docs/TECH_SPEC.md): how it works, and the decision log
+- [docs/TECH_SPEC.md](docs/TECH_SPEC.md): how it works
+- [docs/DECISIONS.md](docs/DECISIONS.md): every decision, with its options and numbers
 
 ## Results so far
 
@@ -65,7 +66,7 @@ To predict a season, both models learn only from earlier seasons.
   strength rating (Elo) was as good as the league position, but not better.
 
 The rules for what counts as better were set before each comparison. They are in the
-decision log of the [tech spec](docs/TECH_SPEC.md), with all the numbers.
+[decision log](docs/DECISIONS.md), with all the numbers.
 
 ## Setup
 
@@ -147,3 +148,6 @@ so a missed day can't be recovered.
 Past seasons come from Vaastav Anand's
 [FPL Historical Dataset](https://github.com/vaastav/Fantasy-Premier-League). The data
 belongs to FPL and Understat, so this repo doesn't include it.
+
+Missing injury news and the average manager's scores come from
+[fplcache](https://github.com/randdalf/fplcache), an archive of FPL's own feed.
