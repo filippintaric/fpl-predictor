@@ -23,7 +23,6 @@ def add_squad_rules(problem: pulp.LpProblem, players: pd.DataFrame) -> None:
     The rules:
     - as many players per position as in SQUAD, which also makes it 15 in total
     - at most MOST_PER_CLUB players from any club
-    - all prices together at most BUDGET
     """
     for position, number in SQUAD.items():
         in_position = players[players['position'] == position]
@@ -33,6 +32,9 @@ def add_squad_rules(problem: pulp.LpProblem, players: pd.DataFrame) -> None:
         in_club = players[players['club'] == club]
         problem += in_club['chosen'].sum() <= MOST_PER_CLUB
 
+
+def add_budget_rule(problem: pulp.LpProblem, players: pd.DataFrame) -> None:
+    """A new squad costs at most BUDGET. With transfers, other money rules apply."""
     problem += (players['price'] * players['chosen']).sum() <= BUDGET
 
 
@@ -69,30 +71,49 @@ def best_squad(players: pd.DataFrame, bench: float = BENCH) -> pd.DataFrame:
     result has the 15 chosen rows, with two more columns: starts and captain.
     """
     problem = pulp.LpProblem("squad", pulp.LpMaximize)
-
-    def yes_or_no(question: str) -> list[pulp.LpVariable]:
-        """One open question per player, for the solver to answer."""
-        return [
-            problem.add_variable(f"{question}_{row}", cat=pulp.LpBinary)
-            for row in range(len(players))
-        ]
-
-    questions = {name: yes_or_no(name) for name in ["chosen", "starts", "captain"]}
+    questions = {
+        name: yes_or_no(problem, name, len(players))
+        for name in ["chosen", "starts", "captain"]
+    }
     table = players.assign(**questions)
 
+    problem += predicted_points(table, bench)
+    add_squad_rules(problem, table)
+    add_budget_rule(problem, table)
+    add_lineup_rules(problem, table)
+    solve(problem)
+
+    squad = players.assign(
+        starts=answers(questions["starts"]), captain=answers(questions["captain"])
+    )
+    return squad[answers(questions["chosen"])]
+
+
+# --- talking to the solver ---
+
+
+def yes_or_no(problem: pulp.LpProblem, name: str, number: int) -> list[pulp.LpVariable]:
+    """Open yes/no questions, one per player, for the solver to answer."""
+    return [
+        problem.add_variable(f"{name}_{row}", cat=pulp.LpBinary)
+        for row in range(number)
+    ]
+
+
+def predicted_points(table: pd.DataFrame, bench: float) -> pulp.LpAffineExpression:
+    """The goal for one gameweek, with the bench counting only a little."""
     on_the_bench = table["chosen"] - table["starts"]
     times = table["starts"] + table["captain"] + bench * on_the_bench
-    problem += (table["predicted"] * times).sum()
-    add_squad_rules(problem, table)
-    add_lineup_rules(problem, table)
+    return (table["predicted"] * times).sum()
 
+
+def solve(problem: pulp.LpProblem) -> None:
+    """Let the solver answer all questions, or stop if no answer is allowed."""
     result = problem.solve(pulp.HiGHS(msg=False))
     if result.status != pulp.LpSolveStatus.Optimal:
         raise ValueError(f"No legal squad found (solver says: {result.status.name})")
 
-    answers = {
-        name: [answer.value() > 0.5 for answer in asked]
-        for name, asked in questions.items()
-    }
-    squad = players.assign(starts=answers["starts"], captain=answers["captain"])
-    return squad[answers["chosen"]]
+
+def answers(questions: list[pulp.LpVariable]) -> list[bool]:
+    """The solver's answers, as True or False."""
+    return [question.value() > 0.5 for question in questions]
