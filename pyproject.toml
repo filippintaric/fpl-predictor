@@ -12,7 +12,6 @@ dependencies = [
 ]
 
 [project.scripts]
-fpl-snapshot = "fpl_predictor.snapshot:main"
 fpl-history = "fpl_predictor.history:main"
 fpl-injuries = "fpl_predictor.injuries:main"
 fpl-baseline = "fpl_predictor.baseline:main"

@@ -112,9 +112,11 @@ Then score the models:
 The real final test has run, and `uv run fpl-final --open` refuses to run again while its
 [result](results/final_test.csv) is there.
 
-`uv run fpl-snapshot` saves today's live feed (prices, injuries, news) to `data/raw/live/`. The
-feed only shows the present, so a missed day can't be recovered. `data/` is not in git: all of
-it can be downloaded again except `data/raw/live/`, which needs its own backup.
+`data/` is not in git. The commands above download it again.
+
+**Why isn't there a live version?** It was planned, but
+[FPL's terms](https://fantasy.premierleague.com/en/help/terms) don't allow automated downloads
+from the game. So the project ends with the final test on past seasons.
 
 ## Documents
 

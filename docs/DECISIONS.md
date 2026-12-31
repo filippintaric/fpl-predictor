@@ -22,7 +22,7 @@ are permanent, so other documents can say "decision 27".
 
 | # | Question | Decision | Key number |
 |---|---|---|---|
-| [1](#1-what-does-version-1-include) | What does version 1 include? | Replay and live play, no chips | |
+| [1](#1-what-does-version-1-include) | What does version 1 include? | Replay, no chips. Live play dropped later (44) | |
 | [2](#2-which-seasons-are-the-final-test) | Which seasons are the final test? | 2024-25 and 2025-26, reported apart | opened once |
 | [3](#3-who-writes-what) | Who writes what? | Filip writes the core parts | |
 | [6](#6-may-we-use-the-xp-column) | May we use the `xP` column? | No | |
@@ -48,6 +48,7 @@ are permanent, so other documents can say "decision 27".
 | [41](#41-how-do-we-fill-the-gaps-in-the-injury-news) | How do we fill the gaps in the injury news? | With an archive of FPL's own feed | 2025-26: from 11 to 38 of 38 gameweeks |
 | [42](#42-how-do-we-handle-the-new-defensive-points) | How do we handle the new defensive points? | Estimate them apart | can't be tuned |
 | [43](#43-when-do-we-say-the-model-did-well) | When do we say the model did well? | Three targets, in both seasons | 95% means "clearly" |
+| [44](#44-do-we-play-the-current-season) | Do we play the current season? | No | FPL's terms, 28(d) and 29 |
 
 ## The project
 
@@ -57,6 +58,7 @@ are permanent, so other documents can say "decision 27".
 - **Decision:** replay and live play, no chips.
 - **Why:** chips are one-off boosts and the hardest part to plan. Live play gives a record
   that nobody can tune afterwards.
+- **Changed on 31 Dec:** live play was dropped, see [decision 44](#44-do-we-play-the-current-season).
 - *Filip, 24 Dec*
 
 ### 2. Which seasons are the final test?
@@ -379,18 +381,33 @@ All settings and the rules of the test are in [FINAL_TEST.md](FINAL_TEST.md).
   ([numbers](FINAL_TEST.md#the-result)).
 - *Filip, 31 Dec*
 
+### 44. Do we play the current season?
+
+- **Options:** ask the Premier League for permission; finish without live play; use this
+  season's data from public archives.
+- **Decision:** finish without live play.
+- **Why:** FPL's [game terms](https://fantasy.premierleague.com/en/help/terms) don't allow
+  automated systems to extract information from the game (28d), and using its data needs written
+  consent (29). The archives hold the same data, so they wouldn't solve that.
+- **Our mistake:** we saved the live feed from 24 to 31 December, automatically from the 27th,
+  before reading the terms. The downloads have stopped, and the script is removed.
+- **What we lose:** a record made before the matches, which nobody can tune afterwards. The final
+  test comes closest, with its settings published first.
+- **Still true:** the past seasons also hold FPL's data. The repo has only code and results.
+- *Filip, 31 Dec*
+
 ## Smaller decisions
 
 | # | Decision | Instead of | Why | Who, when |
 |---|---|---|---|---|
-| 4 | README on GitHub after milestone 1, web page after version 1 | README only; private | Something to show early; the page needs live picks | Filip, 24 Dec |
+| 4 | README on GitHub after milestone 1, web page after version 1 | README only; private | Something to show early | Filip, 24 Dec |
 | 5 | Save FPL's live feed unchanged and compressed | Save chosen fields | Fields we don't need today may matter later; 186 KB a day | Claude, 24 Dec |
 | 8 | Fix the dataset to one version | Always the newest | Same data every time, so results can be reproduced | Claude, 26 Dec |
 | 9 | Use an injury snapshot only if it's newer than the previous deadline | Reuse older ones | "Chance of playing next round" would be about the wrong gameweek | Claude, 26 Dec |
 | 10 | "Last matches" means the club's matches; missed ones count as 0 | The last ones the player played in | Missing matches is part of what we predict | Filip, 27 Dec |
 | 11 | Too few matches: fill up with the position's average | Average what exists; always the position's average | One good match shouldn't give a huge prediction | Filip, 27 Dec |
 | 12 | Last season counts, older ones don't | Start fresh; any season | Useful in August, while very old matches say little | Filip, 27 Dec |
-| 13 | Save the live feed automatically at 10:00 and 18:00 | By hand | Missed days can't be recovered | Filip, 27 Dec |
+| 13 | Save the live feed automatically at 10:00 and 18:00 | By hand | Missed days can't be recovered. Stopped on 31 Dec (44) | Filip, 27 Dec |
 | 16 | First inputs for minutes: recent minutes, injury status, price, opponent's league position | Days of rest, rivals for the position (later) | Football knowledge first, then measure each one (decision 22) | Filip, 27 Dec |
 | 17 | Learn from all seasons, with "unknown" injury status | Only from 2018-19 | The model must handle a missing status anyway: 27 of 38 gameweeks in 2025-26 | Filip, 27 Dec |
 | 18 | Until a club has played 5 matches, last season's final position counts; promoted clubs get 19 | This season's table only | A table after one or two matches is mostly luck. The 5 is a guess that was never tested | Filip, 27 Dec |
@@ -399,7 +416,7 @@ All settings and the rules of the test are in [FINAL_TEST.md](FINAL_TEST.md).
 | 28 | HiGHS as the solver behind PuLP | CBC, the usual choice | PuLP 4 comes without a solver. HiGHS is 2 MB, CBC 77 MB | Filip, 30 Dec |
 | 38 | Today's transfer rules count for all past seasons: one free a week, at most five saved | Each season's own rules | We want to know how the model does under the rules it will play with | Claude, 30 Dec |
 | 39 | Publish code and results, never the raw data | Publish everything | The data belongs to FPL and Understat | Approved by Filip, 26 Dec |
-| 40 | The model suggests moves, and Filip enters them by hand | Log in and act automatically | No login details in the project; FPL's terms haven't been checked for this | Approved by Filip, 26 Dec |
+| 40 | The model suggests moves, and Filip enters them by hand | Log in and act automatically | No login details in the project; FPL's terms haven't been checked for this. Dropped with live play (44) | Approved by Filip, 26 Dec |
 
 ## What's still open
 

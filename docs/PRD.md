@@ -3,7 +3,8 @@
 What we're building and why. How it works is in [TECH_SPEC.md](TECH_SPEC.md);
 progress is in [Plan.md](../Plan.md).
 
-Status: approved by Filip on 26 Dec 2026.
+Status: approved by Filip on 26 Dec 2026. Live play was taken out on 31 Dec 2026
+([decision 44](DECISIONS.md#44-do-we-play-the-current-season)).
 
 ## Goal
 
@@ -27,7 +28,7 @@ science interview.
 
 ## Who it's for
 
-- **Filip**, who learns the modelling and uses the tool to play.
+- **Filip**, who learns the modelling.
 - **Interviewers**, who read the README and ask about the choices behind it.
 
 ## Version 1
@@ -38,8 +39,7 @@ Version 1 is finished when all of these are true:
    information known before the deadline.
 2. It picks a legal squad, starting 11 and captain, and suggests weekly transfers.
 3. It has replayed the two final-test seasons (2024-25 and 2025-26) week by week.
-4. It suggests moves for the live season, which Filip enters by hand.
-5. The README shows the results, including what didn't work.
+4. The README shows the results, including what didn't work.
 
 ## How we'll know it works
 
@@ -47,7 +47,7 @@ Version 1 is finished when all of these are true:
 |---|---|---|
 | Are the predictions better than a simple average? | RMSE against the last-10-matches baseline, on both final-test seasons | Lower on both |
 | Do better predictions give better squads? | Replay points against the same optimiser fed with baseline predictions | More points per gameweek |
-| Does it beat ordinary managers? | Replay and live points per gameweek against FPL's average manager | Above average |
+| Does it beat ordinary managers? | Replay points per gameweek against FPL's average manager | Above average |
 | Can we trust the numbers? | Tests for the no-future-information rule | All pass |
 
 - The size of the improvement to aim for is set after the baseline is measured.
@@ -58,15 +58,14 @@ Version 1 is finished when all of these are true:
 ## Not in version 1
 
 - **Chips.** They're the hardest part to plan. They come later, if at all.
-- **Logging in to FPL or making moves automatically.** The model suggests, Filip acts.
+- **Playing the current season.** FPL's terms don't allow automated downloads from the game.
 - **A web page.** It comes after version 1.
 
 ## Constraints
 
-- **Time:** mostly this holiday, with the live part starting in January.
+- **Time:** mostly this holiday.
 - **Data rights:** the FPL data belongs to the Premier League, so the public repo
   holds code and results, never the raw data. See the tech spec for the licence.
-- **Privacy:** no FPL login details anywhere in the project.
 - **Who writes what:** Filip writes four core parts (the baseline, the time-based
   split, the main features and the optimiser's rules). Claude writes the rest, and
   Filip reviews every step.
@@ -74,15 +73,13 @@ Version 1 is finished when all of these are true:
 ## Showing it
 
 1. **After milestone 1:** the GitHub README, with the data findings and the score to beat.
-2. **After version 1:** a small web page with the weekly squad and how it has scored.
+2. **After version 1:** a small web page with the results of the final test.
 
 ## Risks
 
 | Risk | What we do about it |
 |---|---|
 | Future information leaks into training and the results look too good | One shared rule for "known before the deadline", with tests; suspicious columns are banned |
-| Past injury data is typically 1.5 to 3 days old, but live data is fresh | Give the model the snapshot's age; measure results with and without injury data |
+| Past injury data is typically 1.5 to 3 days old | Give the model the snapshot's age; measure results with and without injury data |
 | Scoring rules changed between seasons | Report the two final-test seasons separately |
 | The final-test seasons get looked at too often | They stay closed until milestone 4 and are then run once |
-| Live results depend on luck, with about 18 gameweeks left | Judge the model mainly on the replays |
-| Live snapshots exist only on one Mac | Keep a second copy of `data/raw/live/` |
