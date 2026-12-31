@@ -2,6 +2,7 @@
 
 The dataset keeps only the latest player list, but its git history holds older
 versions. Each one is a snapshot of who was injured or suspended at that moment.
+Gameweeks without one are filled from an archive of FPL's own feed (archive.py).
 
 Run with: uv run fpl-injuries
 """
@@ -14,6 +15,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from fpl_predictor.archive import ARCHIVE_FOLDER, load_saved_files, read_feed
 from fpl_predictor.history import (
     DATASET_URL,
     DATASET_VERSION,
@@ -91,6 +93,23 @@ def match_snapshots(weeks: pd.DataFrame, saved: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+def fill_gaps(
+    weeks: pd.DataFrame, have: set[tuple[str, int]], saved: pd.DataFrame
+) -> pd.DataFrame:
+    """The gameweeks we don't `have` yet, each matched with a saved feed.
+
+    The same rules as above decide which file is known at which deadline.
+    """
+    matched = pd.concat(
+        [match_snapshots(season, saved) for _, season in weeks.groupby("season")],
+        ignore_index=True,
+    )
+    missing = [
+        week not in have for week in zip(matched["season"], matched["gw"], strict=True)
+    ]
+    return matched[missing].reset_index(drop=True)
+
+
 # --- reading the snapshots ---
 
 
@@ -155,6 +174,7 @@ def find_leaks(injuries: pd.DataFrame, history: pd.DataFrame) -> list[str]:
 def load_injuries(
     history: pd.DataFrame,
     folder: Path = RAW_FOLDER,
+    archive: Path = ARCHIVE_FOLDER,
     fetch: Callable[[str], bytes] = fetch_url,
 ) -> pd.DataFrame:
     """Every usable snapshot, one row per player per gameweek."""
@@ -174,8 +194,15 @@ def load_injuries(
         fetch_missing(path, url, fetch)
         return read_snapshot(read_csv(path), week)
 
+    def load_from_archive(week: dict) -> pd.DataFrame:
+        feed = read_feed(week["path"], archive, fetch)
+        return read_snapshot(pd.DataFrame(feed["elements"]), week)
+
+    have = {(week["season"], week["gw"]) for week in jobs}
+    gaps = fill_gaps(weeks, have, load_saved_files(archive, fetch)).to_dict("records")
     with ThreadPoolExecutor(max_workers=8) as pool:
-        return pd.concat(pool.map(load, jobs), ignore_index=True)
+        tables = [*pool.map(load, jobs), *pool.map(load_from_archive, gaps)]
+    return pd.concat(tables, ignore_index=True)
 
 
 def summarise(injuries: pd.DataFrame, history: pd.DataFrame) -> pd.DataFrame:

@@ -15,6 +15,13 @@ DEFENSIVE_POINTS_FROM = "2025-26"
 DEFENSIVE_ACTIONS_NEEDED = {"DEF": 10, "MID": 12, "FWD": 12}  # goalkeepers: never
 
 
+def defensive_points(matches: pd.DataFrame) -> pd.Series:
+    """2 points for enough tackles, blocks and so on. New in 2025-26."""
+    actions = pd.to_numeric(matches["defensive_contribution"]).fillna(0)
+    enough = actions >= matches["position"].map(DEFENSIVE_ACTIONS_NEEDED)
+    return (enough & (matches["season"] >= DEFENSIVE_POINTS_FROM)) * 2
+
+
 def points_from_stats(matches: pd.DataFrame) -> pd.Series:
     """Points for each player-match row, by the rules of that row's season."""
     m = matches
@@ -23,10 +30,6 @@ def points_from_stats(matches: pd.DataFrame) -> pd.Series:
 
     goal_points = position.map(GOAL_POINTS).mask(
         (position == "GK") & (m["season"] >= GOALKEEPER_GOAL_IS_TEN_FROM), 10
-    )
-    actions = pd.to_numeric(m["defensive_contribution"]).fillna(0)
-    enough_defending = (m["season"] >= DEFENSIVE_POINTS_FROM) & (
-        actions >= position.map(DEFENSIVE_ACTIONS_NEEDED)
     )
 
     return (
@@ -43,5 +46,5 @@ def points_from_stats(matches: pd.DataFrame) -> pd.Series:
         - m["red_cards"] * 3
         - m["own_goals"] * 2
         + m["bonus"]
-        + enough_defending * 2
+        + defensive_points(m)
     ).astype(int)

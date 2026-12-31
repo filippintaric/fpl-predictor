@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from fpl_predictor.scoring import points_from_stats
+from fpl_predictor.scoring import defensive_points, points_from_stats
 
 SEASONS = [f"{year}-{(year + 1) % 100:02d}" for year in range(2016, 2026)]
 FILES = {
@@ -129,6 +129,7 @@ def clean_season(
         clean[column] = matches[column]
     for column in STATS_ADDED_LATER:  # empty, not 0, where it wasn't recorded
         clean[column] = matches[column] if column in matches else float("nan")
+    clean["defensive_points"] = defensive_points(clean)  # already in total_points
 
     return clean.sort_values(["kickoff", "fixture", "element"], ignore_index=True)
 
