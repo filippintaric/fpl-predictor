@@ -11,13 +11,12 @@ Claude's suggestion and Filip hasn't decided it yet.
 ```
 past seasons ──┐
 old injury     ├─> one clean table ─> minutes model ─> points model ─> optimiser ─> squad,
-snapshots ─────┤   (player, fixture)                                                 captain,
-live feed ─────┘                                                                     transfers
+snapshots ─────┘   (player, fixture)                                                 captain,
+                                                                                     transfers
                          └──────────── replay: the same path, week by week ────────────┘
 ```
 
-The replay and the live tool run the same code. The only difference is the
-deadline they're given.
+The replay takes one deadline after another and runs the whole path for each.
 
 ## 2. The rule everything depends on
 
@@ -25,8 +24,7 @@ deadline they're given.
 
 - Results count as known only if the match belongs to an earlier gameweek and was
   played before this deadline.
-- An injury snapshot counts only if it was saved before the deadline. For the live
-  feed, the time is read after the download finishes, so it's never too early.
+- An injury snapshot counts only if it was saved before the deadline.
 - A deadline is a cut-off: a snapshot taken exactly at it belongs to the next gameweek.
 - We never split the data at random. That would train on March to predict January.
 
@@ -45,13 +43,13 @@ collected after the matches and may contain later information.
 | fplcache, FPL's feed every 6 hours since April 2021 | Injury news for gameweeks without a snapshot, average manager's scores | `data/raw/fplcache/` |
 | vaastav, `merged_gw.csv` | One row per player per match, 2016-17 to 2025-26 | `data/raw/vaastav/` |
 | vaastav, `players_raw.csv` and its git history | Position, club, permanent player code, past injury status | `data/raw/vaastav/` |
-| FPL live feed | Current status, news, prices, rules, deadlines | `data/raw/live/` |
-| FPL API, results by gameweek | This season's results after gameweek 10 | To be checked in milestone 5 |
 
 **Licence:** vaastav's code is under the MIT licence, but the licence file says the
 data belongs to FPL and Understat. So `data/` stays out of git, and we publish only
 code and results. The dataset gets credited in the README. fplcache is free to
 use (The Unlicense), but the data in it is also FPL's, so it stays out of git too.
+FPL's own terms are stricter than these licences: using its data needs written consent. We
+haven't asked for it.
 
 ### The clean table
 
@@ -405,7 +403,6 @@ on, repeat. **Filip writes the split.**
 | 2016-17 to 2023-24 | Training and all tuning |
 | 2024-25 | Final test: shows how much injury news helps |
 | 2025-26 | Final test: shows results under today's scoring rules |
-| 2026-27 | Live play |
 
 The final-test seasons stay closed until milestone 4. That includes baseline scores:
 milestone 1 reports the baseline on the tuning seasons only. During the final test
@@ -595,38 +592,34 @@ What the replay leaves out:
 **The final test** (`uv run fpl-final`): its rules and all frozen settings are in
 [FINAL_TEST.md](FINAL_TEST.md).
 
-## 8. Live tool (milestone 5)
+## 8. No live tool
 
-- One command prints the suggested squad, captain and transfers, and saves the
-  prediction with a timestamp before the deadline, so the live record can't be
-  changed afterwards.
-- Filip creates the FPL account and enters the moves. The tool never logs in.
-- The team starts mid-season, so it's compared by points per gameweek from its first
-  week, not by overall rank.
+Suggesting moves for the current season was planned as milestone 5. FPL's terms don't allow
+automated downloads from the game, so it was dropped
+([decision 44](DECISIONS.md#44-do-we-play-the-current-season)). The past seasons come from
+public archives.
 
 ## 9. Code layout
 
 ```
 src/fpl_predictor/
-  snapshot.py    save the live feed                       done
-  history.py     download and clean past seasons          done
-  scoring.py     FPL's scoring rules, to check the data    done
-  injuries.py    past injury status before each deadline  done
-  baseline.py    the two simple predictions (Filip)       done
-  evaluate.py    walk-forward split (Filip) and errors    done
-  features.py    model inputs (Filip)                     milestone 2
-  league.py      league table before a deadline (Filip)   milestone 2
-  minutes.py     chance of 0, 1-59 or 60+ minutes         milestone 2
-  points.py      points per match                         milestone 2
-  ahead.py       points for the next few gameweeks        milestone 4
-  transfers.py   transfer rules (Filip)                   milestone 4
-  replay.py      a whole season, week by week             milestone 4
-  archive.py     FPL's old feeds: injuries, averages      milestone 4
-  final.py       the final test                           milestone 4
-  optimiser.py   squad rules (Filip)                      milestone 3
-  lineup.py      what a squad really scored               milestone 3
-  squads.py      compare squads from two predictions      milestone 3
-  replay.py      play a past season week by week          milestone 4
+  history.py     download and clean past seasons
+  scoring.py     FPL's scoring rules, to check the data
+  injuries.py    past injury status before each deadline
+  baseline.py    the two simple predictions (Filip)
+  evaluate.py    walk-forward split (Filip) and errors
+  features.py    model inputs (Filip)
+  league.py      league table before a deadline (Filip)
+  minutes.py     chance of 0, 1-59 or 60+ minutes
+  points.py      points per match
+  ahead.py       points for the next few gameweeks
+  transfers.py   transfer rules (Filip)
+  replay.py      a whole season, week by week
+  archive.py     FPL's old feeds: injuries, averages
+  final.py       the final test
+  optimiser.py   squad rules (Filip)
+  lineup.py      what a squad really scored
+  squads.py      compare squads from two predictions
 tests/           one file per module
 data/            not in git
 ```

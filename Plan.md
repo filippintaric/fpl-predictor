@@ -8,11 +8,10 @@ Why: [decision log](docs/DECISIONS.md).
 
 ## Now
 
-- **Current:** milestone 4, step 7. Publish the results.
-- **Next:** milestone 5, live play.
+- **Current:** version 1 is finished, without live play.
+- **Next:** nothing planned. A small web page with the results is possible.
 - **Waiting for Filip:**
   - [ ] Review step 3: `injuries.py`
-  - [ ] Review the snapshot script (step 1)
   - [ ] Review `ahead.py` (milestone 4, step 1)
   - [ ] Review `replay.py` (milestone 4, step 3)
 
@@ -23,15 +22,11 @@ Why: [decision log](docs/DECISIONS.md).
 | 1 | Trustworthy data and a baseline | Done, 27 Dec 2026 | The results table shows the score to beat, and the README is on GitHub |
 | 2 | Minutes and points models | Done, 28 Dec 2026 | RMSE beats the baseline on the tuning seasons |
 | 3 | Squad optimiser | Done, 30 Dec 2026 | It picks a legal squad, 11 and captain for any gameweek |
-| 4 | Transfers, replay and final test | In progress | Both final-test seasons are replayed once and reported |
-| 5 | Live play | Not started | It suggests moves before each deadline and logs them |
-| | **Version 1 finished** | | |
-| 6 | Small web page | Later | The weekly squad and its score are online |
+| 4 | Transfers, replay and final test | Done, 31 Dec 2026 | Both final-test seasons are replayed once and reported |
+| 5 | Live play | Dropped, 31 Dec 2026 | FPL's terms don't allow automated downloads |
+| | **Version 1 finished** | **31 Dec 2026** | |
+| 6 | Small web page | Later | The results are online |
 | 7 | Chips | Maybe | |
-
-**Target:** first live squad for gameweek 21 (deadline 16 Jan 2027, 12:00 Zagreb
-time), which leaves 18 gameweeks of live results. If we're late, we start at a later
-gameweek and don't skip the final test.
 
 ## Milestone 1: trustworthy data and a baseline
 
@@ -40,7 +35,7 @@ Each step ends with Filip's review.
 - [x] **Step 1. Setup and live snapshot** (built, waiting for review)
   - [x] `uv` project, tests, `.gitignore`, README with commands
   - [x] `fpl-snapshot` saves the live feed; snapshots so far: 24, 26 and 27 Dec
-  - [x] Runs daily at 10:00 and 18:00 (log: `~/Library/Logs/fpl-snapshot.log`)
+  - [x] Ran daily at 10:00 and 18:00. Stopped and removed on 31 Dec 2026
 - [x] **Step 2. Past seasons**
   - [x] Download `merged_gw.csv` and `players_raw.csv` for 2016-17 to 2025-26
   - [x] Build one clean table and fix the known problems (tech spec, section 3)
@@ -154,17 +149,17 @@ One squad lasts a whole season, like a real manager's. No chips.
   - [x] Write down every setting; nothing changes after this: [FINAL_TEST.md](docs/FINAL_TEST.md)
   - [x] Rehearse on tuning seasons, and on the closed seasons with made-up results
 - [x] **Step 6. The final test: open 2024-25 and 2025-26 once.** Clearly better on all three targets in both seasons
-- [ ] **Step 7. Publish the results**, whatever they are
+- [x] **Step 7. Publish the results**, whatever they are
   - [x] README with the final result and what didn't work
   - [x] Pull request on GitHub
-  - [ ] Filip reads it and has it merged
+  - [x] Filip read it and had it merged
 
-## Milestone 5, in outline
+## Milestone 5: live play (dropped)
 
-It gets detailed steps when it starts.
-
-- **5. Live:** this season's results from the FPL API, reading the FPL terms, one
-  command for suggestions, a log of every prediction, a private league with friends.
+- [x] Read the [game's terms](https://fantasy.premierleague.com/en/help/terms) and the
+      [website's terms](https://www.premierleague.com/en/terms-and-conditions)
+- [x] Filip decides: finish version 1 without live play ([decision 44](docs/DECISIONS.md#44-do-we-play-the-current-season))
+- [x] Stop the automatic downloads and remove the script
 
 ## Log
 
@@ -210,3 +205,6 @@ It gets detailed steps when it starts.
 | 31 Dec 2026 | Never paying for extra transfers wins by Filip's rule, looking 5 gameweeks ahead: 2,184. Decision log moved to its own file |
 | 31 Dec 2026 | Archive found: injury news for all of 2025-26, and average managers. Settings frozen. Rehearsal: better on all three targets in 3 of 4 tuning seasons |
 | 31 Dec 2026 | **Final test:** 2,289 and 2,084 points, against 2,008 and 1,895 for the average manager. Clearly better on all three targets in both seasons |
+| 31 Dec 2026 | Milestone 4 published |
+| 31 Dec 2026 | Read FPL's terms: automated downloads aren't allowed, so live play waits for a decision |
+| 31 Dec 2026 | Stopped the downloads and finished version 1 without live play |
