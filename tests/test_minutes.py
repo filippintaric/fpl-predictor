@@ -260,3 +260,11 @@ def test_honest_chances_never_come_from_a_model_that_saw_the_result():
     pd.testing.assert_frame_equal(
         chances_in_gameweek_3(rows), chances_in_gameweek_3(changed)
     )
+
+
+def test_honest_chances_keep_the_order_of_the_rows():
+    # Gradient boosting learns slightly differently from the same rows in another order.
+    first = pd.concat([PAST.assign(gw=gw) for gw in range(1, 11)])
+    rows = pd.concat([first, inputs(THIS, [(1.0, 90)])], ignore_index=True)
+    chances = honest_chances(rows, logistic_regression())
+    pd.testing.assert_frame_equal(chances[rows.columns], rows)

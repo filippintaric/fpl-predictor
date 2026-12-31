@@ -2,17 +2,19 @@
 
 Where things stand and what's next. Updated at the end of every step.
 What and why: [PRD](docs/PRD.md). How: [tech spec](docs/TECH_SPEC.md).
+Why: [decision log](docs/DECISIONS.md).
 
-**Last updated:** 30 Dec 2026
+**Last updated:** 31 Dec 2026
 
 ## Now
 
-- **Current:** milestone 3, step 6. Publish the results.
-- **Next:** milestone 4, transfers and the replay.
+- **Current:** milestone 4, step 7. Publish the results.
+- **Next:** milestone 5, live play.
 - **Waiting for Filip:**
   - [ ] Review step 3: `injuries.py`
   - [ ] Review the snapshot script (step 1)
-  - [ ] Review milestone 3, step 3: `lineup.py`
+  - [ ] Review `ahead.py` (milestone 4, step 1)
+  - [ ] Review `replay.py` (milestone 4, step 3)
 
 ## Milestones
 
@@ -20,8 +22,8 @@ What and why: [PRD](docs/PRD.md). How: [tech spec](docs/TECH_SPEC.md).
 |---|---|---|---|
 | 1 | Trustworthy data and a baseline | Done, 27 Dec 2026 | The results table shows the score to beat, and the README is on GitHub |
 | 2 | Minutes and points models | Done, 28 Dec 2026 | RMSE beats the baseline on the tuning seasons |
-| 3 | Squad optimiser | In progress | It picks a legal squad, 11 and captain for any gameweek |
-| 4 | Transfers, replay and final test | Not started | Both final-test seasons are replayed once and reported |
+| 3 | Squad optimiser | Done, 30 Dec 2026 | It picks a legal squad, 11 and captain for any gameweek |
+| 4 | Transfers, replay and final test | In progress | Both final-test seasons are replayed once and reported |
 | 5 | Live play | Not started | It suggests moves before each deadline and logs them |
 | | **Version 1 finished** | | |
 | 6 | Small web page | Later | The weekly squad and its score are online |
@@ -122,16 +124,45 @@ Each gameweek gets a new squad from scratch. Transfers come in milestone 4.
   - [x] Measure on the tuning seasons: 10% stays, 64.1 real points per gameweek
 - [x] **Step 5. Do better predictions give better squads?**
   - [x] Same optimiser with our model and with the last 10 matches: 64.1 against 58.8 real points
-- [ ] **Step 6. Publish the results**
+- [x] **Step 6. Publish the results**
   - [x] README with the optimiser
   - [x] Pull request on GitHub
-  - [ ] Filip reads and merges it
+  - [x] Filip read it and had it merged
 
-## Milestones 4 and 5, in outline
+## Milestone 4: transfers, replay and final test
 
-Each gets detailed steps when it starts.
+Each step ends with Filip's review. Work happens on the branch `season-replay`.
+One squad lasts a whole season, like a real manager's. No chips.
 
-- **4. Replay:** transfers, week-by-week replay, then open the final-test seasons once.
+- [x] **Step 1. Predict several gameweeks ahead**
+  - [x] Check which calendar was known at the time: match numbers give the first one
+  - [x] Filip decides: several gameweeks ahead, but only this week's transfers
+  - [x] Predictions for later gameweeks, using only what was known before the deadline
+  - [x] Separate models for each distance? Yes, by Filip's rule: 0.014 lower RMSE, better in all seven seasons
+- [x] **Step 2. The rules for transfers**
+  - [x] Selling prices, with half of any rise, and saved free transfers
+  - [x] Tests, an empty function, and the goal over several gameweeks
+  - [x] Filip writes the transfer rules for the optimiser
+- [x] **Step 3. Replay a season, week by week** (`uv run fpl-replay`)
+  - [x] Test that the replay never sees later results, prices or fixtures
+- [x] **Step 4. Choose the settings on the tuning seasons**
+  - [x] How far ahead, when paying for extra transfers: 1 gameweek. 3 and 5 scored about 30 points less
+  - [x] Never paying for extra transfers is better, and then 5 gameweeks ahead is best: 2,184 points
+- [x] **Step 5. Get ready for the final test**
+  - [x] Defensive points, which are new in 2025-26: estimated apart
+  - [x] The average manager's scores: found in an archive, with the missing injury news
+  - [x] Write down every setting; nothing changes after this: [FINAL_TEST.md](docs/FINAL_TEST.md)
+  - [x] Rehearse on tuning seasons, and on the closed seasons with made-up results
+- [x] **Step 6. The final test: open 2024-25 and 2025-26 once.** Clearly better on all three targets in both seasons
+- [ ] **Step 7. Publish the results**, whatever they are
+  - [x] README with the final result and what didn't work
+  - [x] Pull request on GitHub
+  - [ ] Filip reads it and has it merged
+
+## Milestone 5, in outline
+
+It gets detailed steps when it starts.
+
 - **5. Live:** this season's results from the FPL API, reading the FPL terms, one
   command for suggestions, a log of every prediction, a private league with friends.
 
@@ -171,3 +202,11 @@ Each gets detailed steps when it starts.
 | 30 Dec 2026 | A squad's real points can be calculated, with automatic substitutions; 205 tests pass |
 | 30 Dec 2026 | The bench counts 10% in the optimiser's goal: 64.1 real points per gameweek, against 63.4 with 0% |
 | 30 Dec 2026 | Our model's squads score 64.1 real points per gameweek, against 58.8 with the last 10 matches |
+| 30 Dec 2026 | Milestone 3 published. Milestone 4 started: transfers and the replay |
+| 30 Dec 2026 | Predictions up to five gameweeks ahead: RMSE 2.10 for the next one, 2.26 for the fifth |
+| 30 Dec 2026 | Each distance gets its own models: 2.24 for the fifth gameweek. They know that injured players come back |
+| 31 Dec 2026 | Filip wrote the transfer rules. The first replay: 2,149 points per season on average, looking one gameweek ahead |
+| 31 Dec 2026 | Looking 3 or 5 gameweeks ahead scored less (2,114 and 2,119), so 1 stays |
+| 31 Dec 2026 | Never paying for extra transfers wins by Filip's rule, looking 5 gameweeks ahead: 2,184. Decision log moved to its own file |
+| 31 Dec 2026 | Archive found: injury news for all of 2025-26, and average managers. Settings frozen. Rehearsal: better on all three targets in 3 of 4 tuning seasons |
+| 31 Dec 2026 | **Final test:** 2,289 and 2,084 points, against 2,008 and 1,895 for the average manager. Clearly better on all three targets in both seasons |

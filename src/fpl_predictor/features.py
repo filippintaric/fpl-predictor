@@ -16,6 +16,7 @@ from fpl_predictor.evaluate import (
     with_last_season,
 )
 from fpl_predictor.league import league_position
+from fpl_predictor.scoring import DEFENSIVE_POINTS_FROM
 
 FULLY_AVAILABLE = "a"  # FPL's code. Others: d doubtful, i injured, s suspended,
 # u unavailable, n not eligible for this match
@@ -98,6 +99,18 @@ def points_inputs(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.DataFrame:
         'position': upcoming['position'],
         'price': upcoming['value']/10
     })
+
+
+def defensive_rate(past: pd.DataFrame, upcoming: pd.DataFrame) -> pd.Series:
+    """The player's defensive points per match with 60+ minutes, over the last 10.
+
+    Only matches since the rule began count. Missing ones count as the position's
+    average so far, as in `last_n_average`. Without any matches yet, it's 0.
+    """
+    counted = past[
+        (past["season"] >= DEFENSIVE_POINTS_FROM) & (past["minutes"] >= 60)
+    ]
+    return last_n_average(counted, upcoming, 10, "defensive_points").fillna(0.0)
 
 
 def inputs_by_gameweek(

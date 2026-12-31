@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from fpl_predictor.scoring import points_from_stats
+from fpl_predictor.scoring import defensive_points, points_from_stats
 
 NOTHING = {
     "season": "2023-24", "position": "MID", "minutes": 0, "goals_scored": 0,
@@ -61,3 +61,17 @@ def test_defensive_points_start_in_2025_26(season, position, actions, expected):
 @pytest.mark.parametrize(("season", "expected"), [("2023-24", 6), ("2024-25", 10)])
 def test_goalkeeper_goals_became_worth_ten(season, expected):
     assert points(season=season, position="GK", goals_scored=1) == expected
+
+
+def test_defensive_points_alone():
+    rows = pd.DataFrame(
+        [
+            {**NOTHING, "season": season, "position": position, "minutes": 90,
+             "defensive_contribution": actions}
+            for season, position, actions in [
+                ("2025-26", "DEF", 10), ("2025-26", "DEF", 9), ("2025-26", "GK", 20),
+                ("2024-25", "DEF", None),
+            ]
+        ]
+    )  # fmt: skip
+    assert defensive_points(rows).tolist() == [2, 0, 0, 0]

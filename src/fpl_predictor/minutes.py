@@ -164,7 +164,7 @@ def predict_with_model(
     """Predict each season with a model that learned from all earlier seasons."""
     refuse_gaps(inputs, [*NUMBERS, *CATEGORIES])
     predicted = [
-        _learn_and_predict(
+        learn_and_predict(
             model, inputs[inputs["season"] < season], inputs[inputs["season"] == season]
         )
         for season in seasons
@@ -185,11 +185,14 @@ def honest_chances(inputs: pd.DataFrame, model: Pipeline) -> pd.DataFrame:
     first = inputs[inputs["season"] == first_season]
     group = first["gw"] % 5
     predicted = [
-        _learn_and_predict(model, first[group != g], first[group == g])
+        learn_and_predict(model, first[group != g], first[group == g])
         for g in sorted(group.unique())
     ]
+    # Back in the original order: gradient boosting learns slightly differently from the
+    # same rows in another order.
+    in_order = pd.concat(predicted).sort_index()
     return pd.concat(
-        [*predicted, predict_with_model(inputs, model, later)], ignore_index=True
+        [in_order, predict_with_model(inputs, model, later)], ignore_index=True
     )
 
 
@@ -200,7 +203,7 @@ def refuse_gaps(inputs: pd.DataFrame, columns: Sequence[str]) -> None:
         raise ValueError(f"Gaps in the inputs: {list(gaps[gaps].index)}")
 
 
-def _learn_and_predict(
+def learn_and_predict(
     model: Pipeline, known: pd.DataFrame, upcoming: pd.DataFrame
 ) -> pd.DataFrame:
     fitted = clone(model).fit(known, outcome(known["minutes"]))
