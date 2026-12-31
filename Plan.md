@@ -8,8 +8,8 @@ Why: [decision log](docs/DECISIONS.md).
 
 ## Now
 
-- **Current:** milestone 4, step 6. The final test, only once.
-- **Next:** step 7, publish the results.
+- **Current:** milestone 4, step 7. Publish the results.
+- **Next:** milestone 5, live play.
 - **Waiting for Filip:**
   - [ ] Review step 3: `injuries.py`
   - [ ] Review the snapshot script (step 1)
@@ -153,8 +153,11 @@ One squad lasts a whole season, like a real manager's. No chips.
   - [x] The average manager's scores: found in an archive, with the missing injury news
   - [x] Write down every setting; nothing changes after this: [FINAL_TEST.md](docs/FINAL_TEST.md)
   - [x] Rehearse on tuning seasons, and on the closed seasons with made-up results
-- [ ] **Step 6. The final test: open 2024-25 and 2025-26 once**
+- [x] **Step 6. The final test: open 2024-25 and 2025-26 once.** Clearly better on all three targets in both seasons
 - [ ] **Step 7. Publish the results**, whatever they are
+  - [x] README with the final result and what didn't work
+  - [x] Pull request on GitHub
+  - [ ] Filip reads it and has it merged
 
 ## Milestone 5, in outline
 
@@ -206,3 +209,4 @@ It gets detailed steps when it starts.
 | 31 Dec 2026 | Looking 3 or 5 gameweeks ahead scored less (2,114 and 2,119), so 1 stays |
 | 31 Dec 2026 | Never paying for extra transfers wins by Filip's rule, looking 5 gameweeks ahead: 2,184. Decision log moved to its own file |
 | 31 Dec 2026 | Archive found: injury news for all of 2025-26, and average managers. Settings frozen. Rehearsal: better on all three targets in 3 of 4 tuning seasons |
+| 31 Dec 2026 | **Final test:** 2,289 and 2,084 points, against 2,008 and 1,895 for the average manager. Clearly better on all three targets in both seasons |

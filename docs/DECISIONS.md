@@ -333,7 +333,8 @@ An input stays only if it helps. Log loss, starting from 0.526:
 - **Why it's better:** looking 5 ahead, the model paid for 24 extra transfers a season. Together
   they brought about 32 points and cost 98.
 - **How sure are we:** not very. It's better in 84% of the re-draws, and the best of six versions
-  is always partly lucky. 2020-21 was 190 points worse. The final test will show if it holds.
+  is always partly lucky. 2020-21 was 190 points worse. The final test went well, but it
+  tests the whole model and not this setting alone.
 - *Filip, 31 Dec*
 
 ## The final test
@@ -374,6 +375,8 @@ All settings and the rules of the test are in [FINAL_TEST.md](FINAL_TEST.md).
   the re-draws we say "clearly better", otherwise "better, but could be luck".
 - **Why:** one season has only 38 gameweeks, so even a good model can miss 95%. But we should say
   how sure we are.
+- **Result:** "clearly better" on all three targets in both seasons
+  ([numbers](FINAL_TEST.md#the-result)).
 - *Filip, 31 Dec*
 
 ## Smaller decisions

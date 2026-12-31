@@ -7,6 +7,36 @@ once, with the settings on this page. Filip approved them on 31 Dec 2026, before
 publish the result whatever it is. If we improve the model later, that's a new version, and
 these two seasons can't test it any more.
 
+## The result
+
+Run once on 31 Dec 2026, after the settings were pushed to GitHub in commit `841ba65`.
+
+| | 2024-25 | 2025-26 |
+|---|---|---|
+| **1. RMSE: our model** | **1.902** | **1.906** |
+| Last 10 matches | 2.052 | 2.082 |
+| Better in | 100% of the re-draws | 100% |
+| **2. Points: our model** | **2,289** | **2,084** |
+| Last 10 matches | 2,067 | 1,925 |
+| Better in | 98.6% | 97.0% |
+| **3. Points: our model** | **2,289** | **2,084** |
+| Average manager | 2,008 | 1,895 |
+| Better in | 100.0% | 99.1% |
+
+**The model is clearly better on all three targets in both seasons.** Points for every gameweek
+are in [results/final_test.csv](../results/final_test.csv).
+
+**Checked afterwards:** separate code counted the points, money, transfers and squad rules again
+from the raw files, and got the same totals. Nonsense results, prices and injuries after gameweek
+20 of 2025-26 didn't change any decision up to gameweek 20.
+
+**What it doesn't show:**
+
+- Two seasons are still few. The next one can turn out worse.
+- It beats the *average* manager. The overall winners had 2,810 and 2,582 points, about 500 more.
+  We don't know which rank our points would have given.
+- It tests the model as a whole, not whether each single setting was the best choice.
+
 ## The three targets
 
 In each of the two seasons:

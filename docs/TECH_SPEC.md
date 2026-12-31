@@ -117,6 +117,10 @@ fplcache, saved 0.5 to 6 hours before the deadline: 1 at the end of 2020-21, 2 i
 2023-24, 3 in 2024-25 and 27 in 2025-26. So every gameweek since 2021-22 has injury news. The
 other snapshots stayed as they were. The table above shows the time before that.
 
+The results in sections 5 to 7 were measured before the gaps were filled. With them filled, the
+comparisons hardly change: points RMSE 2.098 (was 2.099), minutes log loss 0.504 (0.505), squads
+64.2 points per gameweek (64.1). The order stays the same.
+
 **How we know nothing later slipped in:**
 
 - The save time is the later of the two times git records.
