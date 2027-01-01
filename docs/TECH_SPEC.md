@@ -617,10 +617,12 @@ src/fpl_predictor/
   replay.py      a whole season, week by week
   archive.py     FPL's old feeds: injuries, averages
   final.py       the final test
+  chart.py       the chart in the README
   optimiser.py   squad rules (Filip)
   lineup.py      what a squad really scored
   squads.py      compare squads from two predictions
 tests/           one file per module
+.github/         runs the tests on GitHub after every change
 data/            not in git
 ```
 

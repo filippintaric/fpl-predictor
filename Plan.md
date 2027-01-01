@@ -4,7 +4,7 @@ Where things stand and what's next. Updated at the end of every step.
 What and why: [PRD](docs/PRD.md). How: [tech spec](docs/TECH_SPEC.md).
 Why: [decision log](docs/DECISIONS.md).
 
-**Last updated:** 31 Dec 2026
+**Last updated:** 1 Jan 2027
 
 ## Now
 
@@ -208,3 +208,4 @@ One squad lasts a whole season, like a real manager's. No chips.
 | 31 Dec 2026 | Milestone 4 published |
 | 31 Dec 2026 | Read FPL's terms: automated downloads aren't allowed, so live play waits for a decision |
 | 31 Dec 2026 | Stopped the downloads and finished version 1 without live play |
+| 1 Jan 2027 | Chart in the README, and the tests run on GitHub after every change |
