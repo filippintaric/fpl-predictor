@@ -1,5 +1,7 @@
 # FPL predictor
 
+[![Tests](https://github.com/filippintaric/fpl-predictor/actions/workflows/tests.yml/badge.svg)](https://github.com/filippintaric/fpl-predictor/actions/workflows/tests.yml)
+
 A model that plays Fantasy Premier League (FPL): it predicts how many points each player
 will score, picks a squad, and makes one transfer a week. Tested on two whole seasons it had
 never been scored on, it was clearly better than the average manager:
@@ -9,6 +11,13 @@ never been scored on, it was clearly better than the average manager:
 | **The model** | **2,289** | **2,084** |
 | Same optimiser with a simple prediction (average of the last 10 matches) | 2,067 | 1,925 |
 | FPL's average manager | 2,008 | 1,895 |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/final_test_dark.svg">
+  <img src="results/final_test_light.svg" alt="Two line charts of the points ahead of the average manager, week by week. The model ends 281 points ahead in 2024-25 and 189 ahead in 2025-26. The same optimiser with the last 10 matches ends 59 and 30 ahead.">
+</picture>
+
+In 2025-26, most of the lead came late: 145 of the 189 points in the last 11 gameweeks.
 
 **FPL in one minute:** you pick 15 real Premier League players for £100m. They earn points for
 what they do in real matches, such as goals, assists and clean sheets. Every gameweek you choose
@@ -108,6 +117,7 @@ Then score the models:
 | `uv run fpl-squads` | A new squad for every past gameweek | about two minutes |
 | `uv run fpl-replay` | Seven seasons, week by week, with transfers | about four minutes |
 | `uv run fpl-final` | The final test, rehearsed on four earlier seasons | about four minutes |
+| `uv run fpl-chart` | Draws the chart above from the result | a second |
 
 The real final test has run, and `uv run fpl-final --open` refuses to run again while its
 [result](results/final_test.csv) is there.
